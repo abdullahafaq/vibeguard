@@ -40,6 +40,34 @@ const serviceAccount = JSON.stringify(
 );
 
 export const GENERATED: Record<string, Record<string, string | Buffer>> = {
+  "vulnerable/anthropic-key-in-code": {
+    "src/lib/ai.ts": [
+      'import Anthropic from "@anthropic-ai/sdk";',
+      "",
+      `export const client = new Anthropic({ apiKey: "${anthropicKey(41)}" });`,
+      "",
+    ].join("\n"),
+  },
+  "vulnerable/dockerfile-key": {
+    Dockerfile: `FROM node:20\nENV ANTHROPIC_API_KEY=${anthropicKey(43)}\nCMD ["node", "server.js"]\n`,
+  },
+  "vulnerable/key-in-readme": {
+    "README.md": `# Demo\n\nRun it with this key while testing:\n\n\`\`\`\nANTHROPIC_API_KEY=${anthropicKey(47)}\n\`\`\`\n`,
+  },
+  // A Firebase web config: its apiKey is public by design, so this case must stay clean.
+  "safe/firebase-public-config": {
+    "src/firebase.ts": [
+      'import { initializeApp } from "firebase/app";',
+      "",
+      "export const app = initializeApp({",
+      `  apiKey: "${"AI"}${"za"}${tok(35, 31)}",`,
+      '  authDomain: "demo-app.firebaseapp.com",',
+      '  projectId: "demo-app",',
+      '  storageBucket: "demo-app.appspot.com",',
+      "});",
+      "",
+    ].join("\n"),
+  },
   "vulnerable/utf16-key": {
     "config.txt": utf16le(`# saved from Notepad\r\nANTHROPIC_API_KEY=${anthropicKey(5)}\r\n`),
   },
