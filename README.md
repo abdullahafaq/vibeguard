@@ -28,7 +28,7 @@
 ---
 
 > [!TIP]
-> New to building with AI? vibepatrol is one step of **[howtovibe](https://abdullahafaq.github.io/howtovibe/)**, a free course on building with AI the proper way: plan, structure, prompt, secure and ship. Its sibling [groundwork](https://github.com/abdullahafaq/groundwork) plans a project before you build it.
+> New to building with AI? vibepatrol is one step of **[howtovibe](https://howtovibe.iabd.dev/)**, a free course on building with AI the proper way: plan, structure, prompt, secure and ship. Its sibling [groundwork](https://github.com/abdullahafaq/groundwork) plans a project before you build it.
 
 You asked Grok Build (formerly Cursor), Claude Code, Lovable, Bolt or v0 for an app, and now you have one. It works. But is your OpenAI key sitting in the browser bundle? Is your Supabase table readable by anyone with the URL? Did `.env` just go to GitHub?
 
