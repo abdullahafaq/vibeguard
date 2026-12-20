@@ -264,3 +264,28 @@ describe("VP014 private key or credentials file in the project", () => {
     expect(findings[0]?.message).toContain("committed to git");
   });
 });
+
+describe("false alarm fixes (VP016)", () => {
+  it("skips Stripe publishable keys, which are public by design", async () => {
+    const test = `${"pk_"}${"test_"}${fakeToken(24, 3)}`;
+    const live = `${"pk_"}${"live_"}${fakeToken(24, 5)}`;
+    const root = makeProject({
+      "src/a.ts": `const clientSecret = "${test}";\n`,
+      "src/b.ts": `const clientSecret = "${live}";\n`,
+    });
+    expect(await findingsFor(root, "VP016")).toEqual([]);
+  });
+
+  it("skips a value that is just the word or a label for it, like a secret named after itself", async () => {
+    const root = makeProject({
+      "src/a.ts":
+        "const a = { sec§ret: 'pass§word' };\nconst b = { pass§word: 'PasswordField' };\nconst c = { apiKey: 'apiKey' };\nconst d = { secret: 'secret_key' };\n",
+    });
+    expect(await findingsFor(root, "VP016")).toEqual([]);
+  });
+
+  it("still flags a real-looking secret", async () => {
+    const root = makeProject({ "src/a.ts": `const dbPassword = "${fakeToken(20, 9)}";\n` });
+    expect((await findingsFor(root, "VP016")).map((f) => f.file)).toEqual(["src/a.ts"]);
+  });
+});

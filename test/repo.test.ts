@@ -38,4 +38,26 @@ describe("VP011 missing or thin .gitignore", () => {
     const findings = await findingsFor(root, "VP011");
     expect(findings).toHaveLength(1);
   });
+
+  it("accepts a nested .gitignore that covers the .env file in its own folder", async () => {
+    const root = makeProject({
+      "package.json": "{}\n",
+      ".gitignore": "node_modules/\n",
+      "sub/.gitignore": ".env\n",
+      "sub/.env": "A=1\n",
+    });
+    expect(await findingsFor(root, "VP011")).toEqual([]);
+  });
+
+  it("still flags a .env file that no applicable .gitignore covers", async () => {
+    const root = makeProject({
+      "package.json": "{}\n",
+      ".gitignore": "node_modules/\n",
+      "sub/.gitignore": ".env\n",
+      "sub/.env": "A=1\n",
+      "other/.env": "A=1\n",
+    });
+    const messages = (await findingsFor(root, "VP011")).map((f) => f.message);
+    expect(messages).toEqual([".gitignore does not cover .env files"]);
+  });
 });

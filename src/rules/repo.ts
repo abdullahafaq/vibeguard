@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Finding, Rule } from "../types.js";
+import { isEnvFile, isExampleFile } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
 // VP011: missing or thin .gitignore
@@ -58,7 +59,27 @@ const vp011: Rule = {
         message: ".gitignore does not cover node_modules",
       });
     }
-    if (!ignore(".env", false) && !ignore(".env.local", false)) {
+    // Judge each real .env file by the .gitignore files that apply to its own folder. With no .env
+    // file yet, check the root and every folder that has its own .gitignore.
+    const envFiles = ctx.allFiles
+      .map((f) => f.relPath)
+      .filter((rel) => isEnvFile(rel) && !isExampleFile(rel) && basename(rel).startsWith(".env"));
+    let uncovered: boolean;
+    if (envFiles.length > 0) {
+      uncovered = envFiles.some((rel) => !ignore(rel, false));
+    } else {
+      const dirs = new Set([""]);
+      for (const f of ctx.allFiles) {
+        if (basename(f.relPath) === ".gitignore")
+          dirs.add(dirname(f.relPath) === "." ? "" : dirname(f.relPath));
+      }
+      const covered = [...dirs].some((dir) => {
+        const prefix = dir ? `${dir}/` : "";
+        return ignore(`${prefix}.env`, false) || ignore(`${prefix}.env.local`, false);
+      });
+      uncovered = !covered;
+    }
+    if (uncovered) {
       findings.push({
         ruleId: "VP011",
         severity: "low",

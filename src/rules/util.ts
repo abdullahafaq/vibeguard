@@ -195,6 +195,12 @@ export function isDocLikePath(relPath: string): boolean {
   );
 }
 
+/** True for Markdown, MDX and plain text documents, and README files of any kind. */
+export function isDocTextPath(relPath: string): boolean {
+  const name = basename(relPath.toLowerCase());
+  return /^readme/.test(name) || /\.(?:mdx?|txt)$/.test(name);
+}
+
 /**
  * Lower a critical or high finding to medium when it sits in documentation, an example or a test,
  * unless `live` says the value looks like a real key. The message says so.
@@ -205,7 +211,14 @@ export function adjustForDocs(
   message: string,
   live = false,
 ): { severity: Severity; message: string } {
-  if (live || !isDocLikePath(relPath)) return { severity, message };
+  if (live || !isDocLikePath(relPath)) {
+    // A key in a Markdown or text document is capped at high, even when it looks live. It stays
+    // critical in code.
+    if (severity === "critical" && isDocTextPath(relPath)) {
+      return { severity: "high", message: `${message} (found in documentation, rotate it if it is real)` };
+    }
+    return { severity, message };
+  }
   if (severity !== "critical" && severity !== "high") return { severity, message };
   return { severity: "medium", message: `${message} (in documentation or examples)` };
 }
@@ -451,4 +464,48 @@ const JS_FAMILY = new Set([
  */
 export function withoutJsComments(relPath: string, text: string): string {
   return JS_FAMILY.has(extname(relPath).toLowerCase()) ? blankComments(text, "c") : text;
+}
+
+/**
+ * Mark every character that sits inside a string literal (quotes included) in JavaScript-like
+ * code. Code inside a template literal's `${...}` is not marked. Comments should be blanked first.
+ * Regex literals are not understood, and a quote string ends at a line break, so one stray quote
+ * cannot hide the rest of the file.
+ */
+export function stringMask(text: string): Uint8Array {
+  const mask = new Uint8Array(text.length);
+  const stack: number[] = []; // brace depth to return to at the end of each `${`
+  let depth = 0;
+  let mode: "code" | "'" | '"' | "`" = "code";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i] as string;
+    if (mode === "code") {
+      if (ch === "'" || ch === '"' || ch === "`") {
+        mode = ch;
+        mask[i] = 1;
+      } else if (ch === "{") depth++;
+      else if (ch === "}") {
+        if (stack.length > 0 && stack[stack.length - 1] === depth) {
+          stack.pop();
+          mode = "`";
+          mask[i] = 1;
+        } else if (depth > 0) depth--;
+      }
+      continue;
+    }
+    mask[i] = 1;
+    if (ch === "\\") {
+      if (i + 1 < text.length) mask[++i] = 1;
+    } else if (ch === mode) {
+      mode = "code";
+    } else if (mode === "`" && ch === "$" && text[i + 1] === "{") {
+      mask[++i] = 1;
+      stack.push(depth);
+      mode = "code";
+    } else if (ch === "\n" && mode !== "`") {
+      mode = "code";
+      mask[i] = 0;
+    }
+  }
+  return mask;
 }

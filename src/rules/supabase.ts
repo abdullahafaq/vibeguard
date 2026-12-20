@@ -305,7 +305,8 @@ const vp017: Rule = {
 
 const DRIZZLE_TABLE = /\bpgTable\s*\(\s*(["'`])([\w-]+)\1/g;
 const DRIZZLE_RLS_SIGNS = /\.enableRLS\s*\(|\bpgPolicy\s*\(|\.withRLS\s*\(/;
-const PRISMA_MODEL = /^[ \t]*model\s+(\w+)\s*\{([\s\S]*?)^\}/gm;
+/** A Prisma model: either all on one line (`model X { id Int @id }`) or a block that ends with `}` at the start of a line. */
+const PRISMA_MODEL = /^[ \t]*model[ \t]+(\w+)\s*(?:\{([^\n{}]*)\}[ \t]*(?:\/\/[^\n]*)?$|\{([\s\S]*?)^\})/gm;
 
 /** Folder of a file, "" for the project root. */
 function dirOf(relPath: string): string {
@@ -408,7 +409,7 @@ const vp018: Rule = {
       const index = new LineIndex(text);
       for (const match of matchAll(PRISMA_MODEL, text)) {
         const model = match[1] ?? "";
-        const body = match[2] ?? "";
+        const body = match[2] ?? match[3] ?? "";
         const schemaName = /@@schema\(\s*["']([^"']+)["']/.exec(body)?.[1];
         if (schemaName && schemaName !== "public") continue;
         const mapped = /@@map\(\s*["']([^"']+)["']/.exec(body)?.[1] ?? model;

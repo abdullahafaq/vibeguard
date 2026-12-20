@@ -199,3 +199,35 @@ describe("VP013 debug mode left on", () => {
     expect(await findingsFor(root, "VP013")).toEqual([]);
   });
 });
+
+describe("false alarm fixes (VP009, VP010)", () => {
+  it("does not flag SQL that only appends a number or a string literal", async () => {
+    const root = makeProject({
+      "num.ts": 'const q = "sel§ect * from t where a = " + 1;\ndb.query(q);\n',
+      "str.ts": 'const q = "sel§ect * from t where a = $1" + " and b = $2";\ndb.query(q, [a, b]);\n',
+      "direct.ts": 'db.query("sel§ect * from t where a = \'$1\'" + " and b = $2", [a, b]);\n',
+    });
+    expect(await findingsFor(root, "VP009")).toEqual([]);
+  });
+
+  it("still flags SQL joined to a variable, even after a number", async () => {
+    const root = makeProject({
+      "a.ts": 'const q = "sel§ect * from t where a = " + id;\ndb.query(q);\n',
+      "b.ts": 'const q = "sel§ect * from t where a = " + 1 + id;\ndb.query(q);\n',
+      "c.ts": 'const q = "sel§ect * from t where a = " + 1\n  + id;\ndb.query(q);\n',
+    });
+    const files = (await findingsFor(root, "VP009")).map((f) => f.file).sort();
+    expect(files).toEqual(["a.ts", "b.ts", "c.ts"]);
+  });
+
+  it("ignores ev§al inside a string, but still flags it in code and in a template expression", async () => {
+    const root = makeProject({
+      "text.ts":
+        'const a = "do not use ev§al here";\nconst b = \'ev§al(x)\';\nconst c = "run ev§al(code) carefully";\n',
+      "code.ts": "ev§al(userInput);\n",
+      "tpl.ts": "const t = `${ev§al(y)}`;\n",
+    });
+    const files = (await findingsFor(root, "VP010")).map((f) => f.file).sort();
+    expect(files).toEqual(["code.ts", "tpl.ts"]);
+  });
+});

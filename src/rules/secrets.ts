@@ -611,9 +611,24 @@ function looksLikeIdentifierOrWord(value: string): boolean {
   return false;
 }
 
+const LABEL_SUFFIX =
+  /^(?:field|input|label|name|key|type|header|param|params|text|placeholder|prop|id|env|var|hint|confirm|required|reset|hash|kind|mode)?$/;
+const SECRET_WORD =
+  /^(?:password|passwd|pwd|passphrase|secret|token|apikey|clientsecret|accesstoken|authtoken|privatekey|secretkey)/;
+
+/** `{ secret: "SecretField" }` or `{ password: "password" }`: the value is a label for the name, not a secret. */
+function isLabelForName(name: string, value: string): boolean {
+  const flat = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const v = flat(value);
+  if (v === flat(name)) return true;
+  const word = SECRET_WORD.exec(v)?.[0];
+  return word !== undefined && LABEL_SUFFIX.test(v.slice(word.length));
+}
+
 /** Decide if a quoted value assigned to a secret-looking name is a real hardcoded secret. */
 export function isHardcodedSecretValue(value: string): boolean {
   if (value.length < 8 || /\s/.test(value)) return false;
+  if (/^pk_(?:test|live)_/.test(value)) return false; // Stripe publishable keys are public by design
   if (isPlaceholderValue(value) || looksLikeIdentifierOrWord(value)) return false;
   if (SECRET_PATTERNS.some((pattern) => new RegExp(pattern.regex.source).test(value))) return false;
   if (/^AIza[0-9A-Za-z_-]{35}$/.test(value)) return false;
@@ -679,7 +694,7 @@ const vp016: Rule = {
         const name = match[2] ?? "";
         const value = match[4] ?? "";
         if (BENIGN_NAME_SUFFIX.test(name)) continue;
-        if (!isHardcodedSecretValue(value)) continue;
+        if (!isHardcodedSecretValue(value) || isLabelForName(name, value)) continue;
         report(match.index, name, value);
       }
 

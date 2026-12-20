@@ -29,6 +29,7 @@
     "supabase-rls-disabled-later": ["VP005"],
     "utf16-key": ["VP001"],
     "utf16-key-be": ["VP001"],
+    "utf16-key-nobom": ["VP001"],
     "wildcard-gitignore-gap": ["VP003", "VP011"]
   },
   "safe": {

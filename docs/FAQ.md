@@ -78,7 +78,7 @@ A few common reasons:
 - **It's in a `.env` file.** That's where keys are supposed to live, so VP001 doesn't flag it there. VP003 checks the `.env` file is gitignored instead, and VP002 checks it isn't using a public prefix like `NEXT_PUBLIC_`.
 - **It looks like a placeholder.** Values with words like `xxxx`, `your_`, `example`, `replace`, `placeholder` or `dummy` in them, long runs of the same character, or keys that trail off into `...` or `<` are skipped on purpose. So are keys with no digits in them, because every real key has some.
 - **The provider isn't on the list.** VP001 recognises Anthropic, OpenAI, Stripe, AWS, GitHub, Slack, Supabase, Resend, SendGrid, npm and Hugging Face keys, PEM private keys and Supabase service role keys. VP015 and VP016 catch database URLs with a password and secrets assigned to variables such as `password` or `api_key`. More can be added; [suggest one](https://github.com/abdullahafaq/vibepatrol/issues/new?template=new_rule.yml).
-- **The file was skipped.** Binary files, files over 1 MB, minified bundles, lockfiles, symlinks, `node_modules`, build output folders and anything in `.vibepatrolignore` aren't read. When a file that should have been checked can't be read (too large, unreadable or an unsupported text encoding), vibepatrol says so in the report and won't call the scan clean. See [the next question](#what-does-the-incomplete-scan-warning-mean).
+- **The file was skipped.** Binary files, text files over 20 MB, minified bundles, lockfiles, symlinks, `node_modules`, build output folders and anything in `.vibepatrolignore` aren't read. When a file that should have been checked can't be read (too large, unreadable or an unsupported text encoding), vibepatrol says so in the report and won't call the scan clean. See [the next question](#what-does-the-incomplete-scan-warning-mean).
 
 ## What does the incomplete scan warning mean?
 
@@ -130,7 +130,7 @@ They work well together: vibepatrol for everyday checks while you build, gitleak
 Yes. Run `npx vibepatrol init` to add a GitHub Actions workflow, or use the action directly:
 
 ```yaml
-- uses: abdullahafaq/vibepatrol@v0.2.1
+- uses: abdullahafaq/vibepatrol@v0.2.2
 ```
 
 [docs/CI.md](CI.md) covers the action's inputs, SARIF upload to GitHub code scanning, pre-commit hooks and other CI systems.

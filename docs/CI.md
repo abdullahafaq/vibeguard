@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: abdullahafaq/vibepatrol@v0.2.1
+      - uses: abdullahafaq/vibepatrol@v0.2.2
 ```
 
 Pin the action to a release tag, as above, so a new release never changes your build unannounced. That's it. On every push and pull request it will:
@@ -63,7 +63,7 @@ Pin the action to a release tag, as above, so a new release never changes your b
 Example with every input set:
 
 ```yaml
-      - uses: abdullahafaq/vibepatrol@v0.2.1
+      - uses: abdullahafaq/vibepatrol@v0.2.2
         with:
           path: apps/web
           fail-on: critical
@@ -75,7 +75,7 @@ Example with every input set:
 
 - Each release of the action runs the exact vibepatrol version it was released with, so pinning the action pins the scanner. To get newer rules, bump the action tag. For other CI systems, see [Other CI systems](#other-ci-systems).
 - It needs Node 20 or newer on the runner. GitHub-hosted runners already have it. On a self-hosted runner, add `actions/setup-node` before it.
-- A release tag such as `@v0.2.1` is fixed. For the strongest guarantee, use a full commit SHA instead of a tag.
+- A release tag such as `@v0.2.2` is fixed. For the strongest guarantee, use a full commit SHA instead of a tag.
 
 ## SARIF and GitHub code scanning
 
@@ -148,19 +148,19 @@ Anything that can run Node 20+ can run vibepatrol. The exit code does the work: 
 vibepatrol:
   image: node:22
   script:
-    - npx --yes vibepatrol@0.2.1 . --fail-on high --fail-on-skipped
+    - npx --yes vibepatrol@0.2.2 . --fail-on high --fail-on-skipped
 ```
 
 **A pinned version in any CI**
 
 ```bash
-npx --yes vibepatrol@0.2.1 . --fail-on high --fail-on-skipped
+npx --yes vibepatrol@0.2.2 . --fail-on high --fail-on-skipped
 ```
 
 **Save a report as a build artefact**
 
 ```bash
-npx --yes vibepatrol@0.2.1 . --format json --output vibepatrol.json --force --fail-on none
+npx --yes vibepatrol@0.2.2 . --format json --output vibepatrol.json --force --fail-on none
 ```
 
 ## Exit codes

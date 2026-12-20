@@ -85,3 +85,16 @@ describe("VP006 Supabase service role key used in browser code", () => {
     expect(await findingsFor(root, "VP006")).toEqual([]);
   });
 });
+
+describe("VP018 Prisma models", () => {
+  it("handles a model written on one line and a multi-line one", async () => {
+    const root = makeProject({
+      "supabase/config.toml": "",
+      "prisma/schema.prisma": ["model Post { id Int @id }", "model Comment {", "  id Int @id", "}", ""].join(
+        "\n",
+      ),
+    });
+    const findings = await findingsFor(root, "VP018");
+    expect(findings.map((f) => f.message.match(/"(\w+)"/)?.[1]).sort()).toEqual(["Comment", "Post"]);
+  });
+});

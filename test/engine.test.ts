@@ -25,7 +25,31 @@ describe("encodings", () => {
     expect(sniffBytes(utf16le("abc")).kind).toBe("text");
     expect(sniffBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 1, 2])).kind).toBe("binary");
     expect(sniffBytes(Buffer.from([0xff, 0xfe, 0, 0, 0x61, 0, 0, 0])).kind).toBe("unsupported-encoding");
-    expect(sniffBytes(Buffer.from("k\0e\0y\0=\0v\0a\0l\0u\0e\0")).kind).toBe("unsupported-encoding");
+  });
+
+  it("detects UTF-16 without a BOM in both byte orders and decodes it", () => {
+    const le = Buffer.from("KEY=value123\n", "utf16le");
+    const be = Buffer.from(le);
+    be.swap16();
+    expect(sniffBytes(le)).toEqual({ kind: "text", encoding: "utf16le", bom: false });
+    expect(sniffBytes(be)).toEqual({ kind: "text", encoding: "utf16be", bom: false });
+    expect(decodeText(le)).toBe("KEY=value123\n");
+    expect(decodeText(be)).toBe("KEY=value123\n");
+  });
+
+  it("finds a key in UTF-16 files that have no BOM", async () => {
+    const be = Buffer.from(`KEY=${anthropicKey(21)}\n`, "utf16le");
+    be.swap16();
+    const root = makeProject({
+      "le-nobom.txt": Buffer.from(`KEY=${anthropicKey(19)}\r\n`, "utf16le"),
+      "be-nobom.txt": be,
+    });
+    const result = await scan(root);
+    expect(result.findings.map((f) => `${f.ruleId}:${f.file}`).sort()).toEqual([
+      "VP001:be-nobom.txt",
+      "VP001:le-nobom.txt",
+    ]);
+    expect(result.skipped).toEqual([]);
   });
 
   it("finds a key in a UTF-16 LE file and in a UTF-16 BE file, and counts them as scanned", async () => {
@@ -42,17 +66,13 @@ describe("encodings", () => {
     expect(result.skipped).toEqual([]);
   });
 
-  it("reports UTF-32 and BOM-less UTF-16 files as skipped instead of passing them", async () => {
+  it("reports UTF-32 files as skipped instead of passing them", async () => {
     const root = makeProject({
       "utf32.txt": Buffer.from([0xff, 0xfe, 0, 0, 0x6b, 0, 0, 0, 0x65, 0, 0, 0, 0x79, 0, 0, 0]),
-      "nobom.txt": Buffer.from("k\0e\0y\0=\0v\0a\0l\0u\0e\0", "latin1"),
       "ok.ts": "export const a = 1;\n",
     });
     const result = await scan(root);
-    expect(result.skipped.map((s) => [s.file, s.reason])).toEqual([
-      ["nobom.txt", "unsupported-encoding"],
-      ["utf32.txt", "unsupported-encoding"],
-    ]);
+    expect(result.skipped.map((s) => [s.file, s.reason])).toEqual([["utf32.txt", "unsupported-encoding"]]);
     expect(result.filesScanned).toBe(1);
   });
 });
@@ -216,11 +236,30 @@ describe("documentation and examples", () => {
     expect(finding?.message).toContain("in documentation");
   });
 
-  it("keeps a key that looks live critical, even in docs", async () => {
-    const root = makeProject({ "docs/setup.md": `KEY=${anthropicKey(5)}\n` });
+  it("caps a key that looks live at high in Markdown and text docs, and says to rotate it", async () => {
+    const root = makeProject({
+      "docs/setup.md": `KEY=${anthropicKey(5)}\n`,
+      "README.md": `KEY=${anthropicKey(6)}\n`,
+      "notes.txt": `KEY=${anthropicKey(7)}\n`,
+      "guide.mdx": `KEY=${anthropicKey(8)}\n`,
+    });
+    const findings = await findingsFor(root, "VP001");
+    expect(findings.map((f) => f.file).sort()).toEqual([
+      "README.md",
+      "docs/setup.md",
+      "guide.mdx",
+      "notes.txt",
+    ]);
+    for (const finding of findings) {
+      expect(finding.severity).toBe("high");
+      expect(finding.message).toContain("found in documentation, rotate it if it is real");
+    }
+  });
+
+  it("keeps a key that looks live critical in code, even under docs/", async () => {
+    const root = makeProject({ "docs/setup.ts": `const k = "${anthropicKey(5)}";\n` });
     const [finding] = await findingsFor(root, "VP001");
     expect(finding?.severity).toBe("critical");
-    expect(finding?.message).not.toContain("in documentation");
   });
 
   it("lowers findings in examples/, tests and fixtures, and leaves real code alone", async () => {

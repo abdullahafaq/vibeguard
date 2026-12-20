@@ -74,6 +74,9 @@ export const GENERATED: Record<string, Record<string, string | Buffer>> = {
   "vulnerable/utf16-key-be": {
     "settings.txt": utf16be(`# exported\nkey: ${anthropicKey(9)}\n`),
   },
+  "vulnerable/utf16-key-nobom": {
+    "config.txt": Buffer.from(`# saved without a BOM\r\nANTHROPIC_API_KEY=${anthropicKey(5)}\r\n`, "utf16le"),
+  },
   "vulnerable/large-file-key": {
     // About 1.6 MB of harmless lines, then a key. Over the 1 MB limit, under the 20 MB one.
     "public/bundle.js": `${"var filler = 1; // padding line to make this file big\n".repeat(30_000)}const key = "${anthropicKey(13)}";\n`,

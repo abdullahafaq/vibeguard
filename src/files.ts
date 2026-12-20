@@ -116,7 +116,7 @@ export type TextEncoding = "utf8" | "utf16le" | "utf16be";
 
 /** What the first bytes of a file say about it. */
 export type Sniff =
-  | { kind: "text"; encoding: TextEncoding }
+  | { kind: "text"; encoding: TextEncoding; bom?: false }
   | { kind: "binary" }
   | { kind: "unsupported-encoding" }
   | { kind: "unreadable" };
@@ -134,7 +134,7 @@ export interface WalkResult {
   gitignoreFiles: string[];
 }
 
-/** Decide what a block of leading bytes is: UTF-8, UTF-16 with a BOM, an encoding we can't read, or binary. */
+/** Decide what a block of leading bytes is: UTF-8, UTF-16 (with or without a BOM), an encoding we can't read, or binary. */
 export function sniffBytes(head: Buffer): Sniff {
   const b = head;
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xfe && b[2] === 0 && b[3] === 0) {
@@ -167,7 +167,10 @@ export function sniffBytes(head: Buffer): Sniff {
       nonNul++;
       if (byte === 9 || byte === 10 || byte === 13 || (byte >= 32 && byte < 127)) readable++;
     }
-    if (nonNul > 0 && readable / nonNul > 0.95) return { kind: "unsupported-encoding" };
+    if (nonNul > 0 && readable / nonNul > 0.95) {
+      // ASCII text in UTF-16 LE has its NULs at odd offsets, in UTF-16 BE at even offsets.
+      return { kind: "text", encoding: oddNul > evenNul ? "utf16le" : "utf16be", bom: false };
+    }
   }
   return { kind: "binary" };
 }
@@ -200,10 +203,12 @@ export function decodeText(bytes: Buffer): string | null {
   const sniff = sniffBytes(bytes.subarray(0, BINARY_SNIFF_BYTES));
   if (sniff.kind === "unsupported-encoding") return null;
   if (sniff.kind === "text" && sniff.encoding === "utf16le") {
-    return bytes.subarray(2, 2 + ((bytes.length - 2) & ~1)).toString("utf16le");
+    const start = sniff.bom === false ? 0 : 2;
+    return bytes.subarray(start, start + ((bytes.length - start) & ~1)).toString("utf16le");
   }
   if (sniff.kind === "text" && sniff.encoding === "utf16be") {
-    const body = Buffer.from(bytes.subarray(2, 2 + ((bytes.length - 2) & ~1)));
+    const start = sniff.bom === false ? 0 : 2;
+    const body = Buffer.from(bytes.subarray(start, start + ((bytes.length - start) & ~1)));
     return body.swap16().toString("utf16le");
   }
   const text = bytes.toString("utf8");

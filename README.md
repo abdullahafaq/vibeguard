@@ -30,7 +30,7 @@
 > [!TIP]
 > New to building with AI? vibepatrol is one step of **[howtovibe](https://abdullahafaq.github.io/howtovibe/)**, a free course on building with AI the proper way: plan, structure, prompt, secure and ship. Its sibling [groundwork](https://github.com/abdullahafaq/groundwork) plans a project before you build it.
 
-You asked Cursor, Claude Code, Lovable, Bolt or v0 for an app, and now you have one. It works. But is your OpenAI key sitting in the browser bundle? Is your Supabase table readable by anyone with the URL? Did `.env` just go to GitHub?
+You asked Grok Build (formerly Cursor), Claude Code, Lovable, Bolt or v0 for an app, and now you have one. It works. But is your OpenAI key sitting in the browser bundle? Is your Supabase table readable by anyone with the URL? Did `.env` just go to GitHub?
 
 vibepatrol answers those questions in one command. It runs on your machine, needs no account and sends nothing anywhere.
 
@@ -57,7 +57,7 @@ npx vibepatrol explain VP005
 In CI or anywhere you want repeatable results, pin the version so a new release never changes your build:
 
 ```bash
-npx --yes vibepatrol@0.2.1 . --fail-on high
+npx --yes vibepatrol@0.2.2 . --fail-on high
 ```
 
 ## What it checks
@@ -152,7 +152,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: abdullahafaq/vibepatrol@v0.2.1
+      - uses: abdullahafaq/vibepatrol@v0.2.2
         with:
           fail-on: high          # critical | high | medium | low | none
           fail-on-skipped: true  # a partial scan is not an all-clear
@@ -175,7 +175,7 @@ vibepatrol ships an [Agent Skill](https://agentskills.io) so your coding agent c
 | **OpenCode and others** | `npx skills add abdullahafaq/vibepatrol` (Node 22.20 or newer) |
 | **Manual** | Copy `skills/vibepatrol` into `.agents/skills/` (project) or `~/.agents/skills/` (global) |
 
-Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.1`, so it needs Node 20 or newer on the machine.
+Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.2`, so it needs Node 20 or newer on the machine.
 
 ## I leaked a key, what now?
 

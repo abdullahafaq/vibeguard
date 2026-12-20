@@ -10,6 +10,7 @@ import {
   LineIndex,
   makeSnippet,
   matchAll,
+  stringMask,
   withoutJsComments,
 } from "./util.js";
 
@@ -154,6 +155,50 @@ function readJsString(text: string, start: number): { body: string; end: number 
   return null;
 }
 
+/**
+ * True when what follows a `+` is only number and string literals, for example `+ 1` or
+ * `+ " and b = $2"`. Gluing in constants cannot inject anything. `rest` starts right after the `+`.
+ */
+function appendsOnlyConstants(rest: string): boolean {
+  let i = 0;
+  for (;;) {
+    while (i < rest.length && /\s/.test(rest[i] as string)) i++;
+    const ch = rest[i];
+    if (ch === undefined) return false;
+    if (ch === '"' || ch === "'") {
+      const str = readJsString(rest, i);
+      if (!str) return false;
+      i = str.end;
+    } else if (ch === "`") {
+      const str = readJsString(rest, i);
+      if (!str || str.body.includes("${")) return false;
+      i = str.end;
+    } else {
+      const num = /^-?\d[\d_]*(?:\.\d+)?(?![\w$.])/.exec(rest.slice(i));
+      if (!num) return false;
+      i += num[0].length;
+    }
+    // After an operand: another `+` keeps the chain going, anything that continues the expression is not constant.
+    let j = i;
+    while (j < rest.length && (rest[j] === " " || rest[j] === "\t")) j++;
+    const next = rest[j];
+    if (next === "+") {
+      i = j + 1;
+      continue;
+    }
+    if (next === "\n" || next === "\r") {
+      let k = j;
+      while (k < rest.length && /\s/.test(rest[k] as string)) k++;
+      if (rest[k] === "+") {
+        i = k + 1;
+        continue;
+      }
+      return true;
+    }
+    return next === undefined || /[;,)\]}]/.test(next);
+  }
+}
+
 /** True if any `${...}` in a template body is something other than a list of placeholders. */
 function hasRiskyInterpolation(body: string): boolean {
   const parts = body.match(/\$\{[^}]*\}/g) ?? [];
@@ -185,7 +230,9 @@ function sqlVariables(text: string, ext: string): { name: string; offset: number
         found.push({ name, offset: match.index, how: "a template string" });
       else literalSql.set(name, match.index);
     } else if (/^\s*\+/.test(rest)) {
-      found.push({ name, offset: match.index, how: "+" });
+      if (!appendsOnlyConstants(text.slice(str.end).replace(/^\s*\+/, ""))) {
+        found.push({ name, offset: match.index, how: "+" });
+      } else literalSql.set(name, match.index);
     } else {
       literalSql.set(name, match.index);
     }
@@ -242,7 +289,10 @@ const vp009: Rule = {
         }
       }
       for (const match of matchAll(CONCAT, text)) {
-        if (SQL_SHAPE.test(match[2] ?? "")) {
+        if (
+          SQL_SHAPE.test(match[2] ?? "") &&
+          !appendsOnlyConstants(text.slice(match.index + match[0].length))
+        ) {
           add(match.index, "high", "SQL query built by joining strings with +");
         }
       }
@@ -313,13 +363,16 @@ const vp010: Rule = {
       const index = new LineIndex(raw);
       const add = collector("VP010", file.relPath, index, findings);
 
+      const inString = stringMask(text);
       for (const match of matchAll(EVAL_CALL, text)) {
+        if (inString[match.index]) continue;
         const args = callArgs(text, match.index + match[0].length - 1);
         const arg = args?.[0]?.text ?? "";
         if (!arg || isStringLiteral(arg)) continue;
         add(match.index, "medium", "eval runs a value that is not a fixed string");
       }
       for (const match of matchAll(NEW_FUNCTION, text)) {
+        if (inString[match.index]) continue;
         add(match.index, "medium", "The Function constructor turns text into code");
       }
       for (const match of matchAll(DANGEROUS_HTML, text)) {
