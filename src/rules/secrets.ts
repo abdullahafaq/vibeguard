@@ -15,6 +15,7 @@ import {
   matchAll,
   secretFiles,
   shannonEntropy,
+  withoutComments,
 } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
@@ -47,6 +48,14 @@ const SECRET_PATTERNS: SecretPattern[] = [
     severity: "high",
   },
   { label: "AWS access key", regex: /\bAKIA[0-9A-Z]{16}\b/g, needsMixed: false },
+  // Temporary AWS keys expire and need a session token too, so they rate high, not critical.
+  // AWS key IDs use the base32 alphabet (A-Z and 2-7).
+  {
+    label: "AWS temporary access key",
+    regex: /\bASIA[A-Z2-7]{16}\b/g,
+    needsMixed: false,
+    severity: "high",
+  },
   { label: "GitHub token", regex: /\bgh[pousr]_[A-Za-z0-9]{36,}/g, needsMixed: true },
   { label: "GitHub fine-grained token", regex: /\bgithub_pat_[A-Za-z0-9_]{22,}/g, needsMixed: true },
   { label: "Slack token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g, needsMixed: true },
@@ -63,6 +72,12 @@ const SECRET_PATTERNS: SecretPattern[] = [
   },
   { label: "npm token", regex: /\bnpm_[A-Za-z0-9]{36}\b/g, needsMixed: true },
   { label: "Hugging Face token", regex: /\bhf_[A-Za-z0-9]{30,}/g, needsMixed: true },
+  // Prefix plus a long random body: xAI "xai-" + 80 characters, Groq "gsk_" + 52, Perplexity
+  // "pplx-" + 48, Replicate "r8_" + 37. The lengths are minimums, so a longer key still matches.
+  { label: "xAI (Grok) API key", regex: /\bxai-[A-Za-z0-9_]{80,}/g, needsMixed: true },
+  { label: "Groq API key", regex: /\bgsk_[A-Za-z0-9]{52,}/g, needsMixed: true },
+  { label: "Perplexity API key", regex: /\bpplx-[A-Za-z0-9]{48,}/g, needsMixed: true },
+  { label: "Replicate API token", regex: /\br8_[A-Za-z0-9]{37,}/g, needsMixed: true },
 ];
 
 /** Google API keys are public by design in Firebase and Maps setups, so they need context. */
@@ -109,7 +124,7 @@ export function isServiceRoleJwt(payload: string): boolean {
 
 /** The part of a key after its vendor prefix ("sk-ant-", "ghp_" and so on). */
 function keyBody(token: string): string {
-  return token.replace(/^[a-z]+[-_](?:[a-z]+[-_])?/i, "").replace(/^AIza|^AKIA|^SG\./, "");
+  return token.replace(/^[a-z]+[-_](?:[a-z]+[-_])?/i, "").replace(/^AIza|^AKIA|^ASIA|^SG\./, "");
 }
 
 function where(ctx: RuleContext, relPath: string): string {
@@ -288,9 +303,13 @@ const vp002: Rule = {
       const rel = file.relPath;
       const env = isEnvFile(rel);
       if (!env && !isCodeFile(rel)) continue;
-      const text = ctx.readFile(rel);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(rel);
+      if (!raw) continue;
+      // A commented-out line is not shipped, so it is not a leak.
+      const text = env
+        ? raw.replace(/^[ \t]*#.*$/gm, (m) => " ".repeat(m.length))
+        : withoutComments(rel, raw);
+      const index = new LineIndex(raw);
       const seen = new Set<string>();
       for (const match of matchAll(PUBLIC_PREFIX, text)) {
         const name = match[0];

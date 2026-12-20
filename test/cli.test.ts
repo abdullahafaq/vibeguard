@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Io, main, WORKFLOW_YAML } from "../src/cli.js";
@@ -134,6 +135,22 @@ describe("usage errors exit 2", () => {
     expect(out.code).toBe(EXIT_ERROR);
     expect(out.stderr).toContain("is a file");
   });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "refuses a folder it cannot read instead of reporting a clean scan",
+    async () => {
+      const root = makeProject({ "locked/a.ts": "export const a = 1;\n" });
+      chmodSync(join(root, "locked"), 0o000);
+      try {
+        const out = await run(["locked"], root);
+        expect(out.code).toBe(EXIT_ERROR);
+        expect(out.stderr).toContain("Can't read");
+        expect(out.stdout).not.toContain("No issues");
+      } finally {
+        chmodSync(join(root, "locked"), 0o755);
+      }
+    },
+  );
 });
 
 describe("formats and output", () => {
@@ -217,6 +234,27 @@ describe("init husky hint", () => {
     const out = await run(["init"], cleanProject());
     expect(out.stdout).toContain(">> .husky/pre-commit");
     expect(out.stdout).not.toMatch(/[^>]> \.husky\/pre-commit/);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "prints a command that works when .husky does not exist yet",
+    async () => {
+      const root = makeProject({ "index.js": "1;\n" });
+      const out = await run(["init"], root);
+      const command =
+        out.stdout
+          .split("\n")
+          .find((l) => l.includes(">> .husky/pre-commit"))
+          ?.trim() ?? "";
+      expect(command).toContain("mkdir -p .husky");
+      execFileSync("sh", ["-c", command], { cwd: root });
+      expect(readFileSync(join(root, ".husky/pre-commit"), "utf8")).toContain("vibepatrol");
+    },
+  );
+
+  it("does not suggest mkdir when the hook already exists", async () => {
+    const out = await run(["init"], makeProject({ ".husky/pre-commit": "npm test\n" }));
+    expect(out.stdout).not.toContain("mkdir");
   });
 
   it("notices an existing hook", async () => {

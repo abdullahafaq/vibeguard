@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -186,6 +186,14 @@ async function runScan(args: ParsedArgs, io: Io): Promise<number> {
     );
   }
 
+  try {
+    readdirSync(root);
+  } catch {
+    throw new UsageError(
+      `Can't read "${args.target ?? "."}". Check that you have permission to open this folder, then try again.`,
+    );
+  }
+
   const outPath = args.output ? resolve(io.cwd, args.output) : undefined;
   if (args.output && outPath && existsSync(outPath) && !args.force) {
     throw new UsageError(
@@ -341,7 +349,7 @@ function runInit(args: ParsedArgs, io: Io, c: Palette): number {
     existsSync(huskyHook)
       ? "  With husky (you already have .husky/pre-commit, so add this line to the end of it):"
       : "  With husky (this creates .husky/pre-commit if it doesn't exist yet):",
-    `    ${c.cyan('echo "npx --yes vibepatrol . --fail-on high --quiet" >> .husky/pre-commit')}`,
+    `    ${c.cyan(`${existsSync(huskyHook) ? "" : "mkdir -p .husky && "}echo "npx --yes vibepatrol . --fail-on high --quiet" >> .husky/pre-commit`)}`,
     c.dim("    It adds to the file and never replaces it. Open .husky/pre-commit afterwards to check it."),
     "  Without husky, put this in .git/hooks/pre-commit and run chmod +x on it:",
     `    ${c.cyan("#!/bin/sh")}`,

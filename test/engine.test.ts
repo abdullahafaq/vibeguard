@@ -110,6 +110,20 @@ describe("large, unreadable and binary files", () => {
     },
   );
 
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "lists an unreadable scan root as skipped, never as a clean empty scan",
+    async () => {
+      const root = makeProject({ "a.ts": "export const a = 1;\n" });
+      chmodSync(root, 0o000);
+      try {
+        const result = await scan(root);
+        expect(result.skipped.map((s) => [s.file, s.reason])).toEqual([[".", "unreadable"]]);
+      } finally {
+        chmodSync(root, 0o755);
+      }
+    },
+  );
+
   it("never lists normal binaries, known or unknown, as skipped", async () => {
     const root = makeProject({
       "logo.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]),
@@ -286,7 +300,7 @@ describe("documentation and examples", () => {
   it("lowers Firebase rules and Supabase policies found in examples", async () => {
     const root = makeProject({
       "examples/firestore.rules": "allow read, write: if true;\n",
-      "docs/schema.sql": "create table public.notes (id int);\n",
+      "supabase/docs/schema.sql": "create table public.notes (id int);\n",
     });
     const result = await scan(root);
     const severities = Object.fromEntries(result.findings.map((f) => [f.ruleId, f.severity]));

@@ -37,7 +37,7 @@ describe("scan", () => {
   it("sorts findings worst first and counts scanned files", async () => {
     const root = makeProject({
       "package.json": "{}\n",
-      "a.sql": "create table notes (id int);\n",
+      "supabase/a.sql": "create table notes (id int);\n",
       "server.js": "app.use(cors§());\n",
     });
     const result = await scan(root);
@@ -47,7 +47,7 @@ describe("scan", () => {
   });
 
   it("skips ignored rules", async () => {
-    const root = makeProject({ "a.sql": "create table notes (id int);\n" });
+    const root = makeProject({ "supabase/a.sql": "create table notes (id int);\n" });
     const result = await scan(root, { ignoreRules: ["vp005"] });
     expect(result.findings).toEqual([]);
   });

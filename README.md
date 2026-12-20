@@ -57,7 +57,7 @@ npx vibepatrol explain VP005
 In CI or anywhere you want repeatable results, pin the version so a new release never changes your build:
 
 ```bash
-npx --yes vibepatrol@0.2.2 . --fail-on high
+npx --yes vibepatrol@0.2.3 . --fail-on high
 ```
 
 ## What it checks
@@ -66,7 +66,7 @@ Eighteen checks, chosen because they are common in AI-built apps and expensive w
 
 | Category | ID | Severity | What it looks for |
 |---|---|---|---|
-| Secrets | [VP001](docs/RULES.md#vp001-secret-key-hardcoded-in-code) | critical | Secret key hardcoded in code (Anthropic, OpenAI, Stripe, AWS, GitHub, Slack, Supabase, Resend, SendGrid, npm, Hugging Face, private keys) |
+| Secrets | [VP001](docs/RULES.md#vp001-secret-key-hardcoded-in-code) | critical | Secret key hardcoded in code (Anthropic, OpenAI, xAI, Groq, Perplexity, Replicate, Stripe, AWS, GitHub, Slack, Supabase, Resend, SendGrid, npm, Hugging Face, private keys) |
 | Secrets | [VP002](docs/RULES.md#vp002-secret-exposed-through-a-public-env-variable) | critical | Secret exposed through a public env variable (`NEXT_PUBLIC_`, `VITE_`, `EXPO_PUBLIC_` and friends) |
 | Secrets | [VP003](docs/RULES.md#vp003-env-file-can-end-up-on-github) | critical | `.env` file committed, or not covered by `.gitignore` |
 | Secrets | [VP014](docs/RULES.md#vp014-private-key-or-credentials-file-in-the-project) | critical | Private key or credentials file in the project (`.pem`, `id_rsa`, service account JSON) |
@@ -151,8 +151,8 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: abdullahafaq/vibepatrol@v0.2.2
+      - uses: actions/checkout@v7
+      - uses: abdullahafaq/vibepatrol@v0.2.3
         with:
           fail-on: high          # critical | high | medium | low | none
           fail-on-skipped: true  # a partial scan is not an all-clear
@@ -175,7 +175,7 @@ vibepatrol ships an [Agent Skill](https://agentskills.io) so your coding agent c
 | **OpenCode and others** | `npx skills add abdullahafaq/vibepatrol` (Node 22.20 or newer) |
 | **Manual** | Copy `skills/vibepatrol` into `.agents/skills/` (project) or `~/.agents/skills/` (global) |
 
-Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.2`, so it needs Node 20 or newer on the machine.
+Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.3`, so it needs Node 20 or newer on the machine.
 
 ## I leaked a key, what now?
 

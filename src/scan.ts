@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { detectFrontendSrc, isClientSide } from "./context.js";
+import { detectFrontendSrc, detectNextApp, isClientSide } from "./context.js";
 import { decodeText, MAX_FILE_BYTES, walk } from "./files.js";
 import { createGitHelpers } from "./git.js";
 import { createLayeredMatcher, type GitignoreLayer } from "./ignore.js";
@@ -75,6 +75,7 @@ export function createContext(root: string): RuleContext {
   const { files, largeFiles, allFiles, skipped, gitignoreFiles } = walk(absRoot);
   const git = createGitHelpers(absRoot);
   const frontendSrc = detectFrontendSrc(absRoot);
+  const nextApp = detectNextApp(absRoot);
 
   const cache = new Map<string, string>();
   const readFile = (relPath: string): string => {
@@ -98,7 +99,7 @@ export function createContext(root: string): RuleContext {
   const clientSide = (relPath: string): boolean => {
     const cached = clientCache.get(relPath);
     if (cached !== undefined) return cached;
-    const result = isClientSide(relPath, readFile(relPath), { frontendSrc });
+    const result = isClientSide(relPath, readFile(relPath), { frontendSrc, nextApp });
     clientCache.set(relPath, result);
     return result;
   };

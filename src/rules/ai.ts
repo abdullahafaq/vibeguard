@@ -1,19 +1,25 @@
 import type { Finding, Rule } from "../types.js";
-import { codeFiles, findingAt, LineIndex, matchAll } from "./util.js";
+import { adjustForDocs, codeFiles, findingAt, LineIndex, matchAll, withoutComments } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
 // VP004: AI SDK called straight from the browser
 // ---------------------------------------------------------------------------------------------
 
 const ALLOW_BROWSER = /\bdangerouslyAllowBrowser\s*:\s*true\b/g;
-const NEW_CLIENT = /\bnew\s+(OpenAI|Anthropic)\s*\(/g;
+/** `new OpenAI(`, `new GoogleGenAI(`, and the Vercel AI SDK helpers such as `createOpenAI(`. */
+const NEW_CLIENT =
+  /\bnew\s+(OpenAI|Anthropic|GoogleGenAI|GoogleGenerativeAI)\s*\(|\bcreate(OpenAI|Anthropic|GoogleGenerativeAI)\s*\(/g;
+const CLIENT_NAMES: Record<string, string> = {
+  GoogleGenAI: "Google AI",
+  GoogleGenerativeAI: "Google AI",
+};
 
 const vp004: Rule = {
   id: "VP004",
   title: "AI SDK called straight from the browser",
   severity: "high",
   category: "ai",
-  summary: "An OpenAI or Anthropic client is created in code that runs in the browser.",
+  summary: "An OpenAI, Anthropic or Google AI client is created in code that runs in the browser.",
   why:
     "To call the API from the browser, your API key has to be in the browser too, where anyone can copy it " +
     "from the network tab and run up your bill. The SDKs block this by default, and the option that turns " +
@@ -37,15 +43,17 @@ const vp004: Rule = {
   check(ctx) {
     const findings: Finding[] = [];
     for (const file of codeFiles(ctx)) {
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const lines = new Set<number>();
       const add = (offset: number, message: string): void => {
         const { line } = index.position(offset);
         if (lines.has(line)) return;
         lines.add(line);
-        findings.push(findingAt("VP004", "high", file.relPath, index, offset, message));
+        const adjusted = adjustForDocs(file.relPath, "high", message);
+        findings.push(findingAt("VP004", adjusted.severity, file.relPath, index, offset, adjusted.message));
       };
 
       for (const match of matchAll(ALLOW_BROWSER, text)) {
@@ -53,7 +61,8 @@ const vp004: Rule = {
       }
       if (ctx.isClientSide(file.relPath)) {
         for (const match of matchAll(NEW_CLIENT, text)) {
-          add(match.index, `${match[1]} client created in a file the browser loads`);
+          const name = match[1] ?? match[2] ?? "AI";
+          add(match.index, `${CLIENT_NAMES[name] ?? name} client created in a file the browser loads`);
         }
       }
     }

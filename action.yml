@@ -37,7 +37,7 @@ runs:
       env:
         VP_PATH: ${{ inputs.path }}
       run: |
-        npx --yes vibepatrol@0.2.2 "$VP_PATH" --format sarif --output vibepatrol.sarif --force --fail-on none --no-color
+        npx --yes vibepatrol@0.2.3 "$VP_PATH" --format sarif --output vibepatrol.sarif --force --fail-on none --no-color
 
         # Paths in the report are relative to the scanned folder. When that folder isn't the repo
         # root, prefix them so GitHub links each alert to the right file.
@@ -85,4 +85,4 @@ runs:
       run: |
         args=(--fail-on "$VP_FAIL_ON" --no-color)
         if [ "$VP_FAIL_ON_SKIPPED" = "true" ]; then args+=(--fail-on-skipped); fi
-        npx --yes vibepatrol@0.2.2 "$VP_PATH" "${args[@]}"
+        npx --yes vibepatrol@0.2.3 "$VP_PATH" "${args[@]}"

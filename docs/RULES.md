@@ -53,9 +53,10 @@ vibepatrol can't run your bundler, so it uses a simple, predictable guess. Only 
 
 1. **Server markers win.** The file is server-side if it sits in a folder called `api/`, `server/` or `functions/` (which covers `supabase/functions/`), is named `*.server.*` or `+server.*`, is a Next.js `route.ts` or `middleware.ts`, is a `*.config.*` file, or starts with `"use server"`.
 2. A file with the `"use client"` directive is client-side.
-3. Files under `app/`, `pages/`, `components/` (including `src/components/`) or `public/` are client-side.
-4. Any `.jsx`, `.tsx`, `.vue` or `.svelte` file is client-side.
-5. In a Vite or Create React App project (it has a `vite.config.*` file, or `vite` or `react-scripts` in `package.json`), everything under `src/` is client-side.
+3. In a Next.js project (`next` in `package.json`, or a `next.config.*` file), files in the top-level `app/` or `src/app/` folder are Server Components unless they have `"use client"`, so they are not client-side.
+4. Files under `app/`, `pages/`, `components/` (including `src/components/`) or `public/` are client-side.
+5. Any `.jsx`, `.tsx`, `.vue` or `.svelte` file is client-side.
+6. In a Vite or Create React App project (it has a `vite.config.*` file, or `vite` or `react-scripts` in `package.json`), everything under `src/` is client-side.
 
 It's a guess, so it can be wrong in both directions. If a finding says "a file the browser loads" and you know it isn't, see [Silencing a finding](#silencing-a-finding).
 
@@ -105,8 +106,13 @@ A real secret key written straight into a source file. vibepatrol recognises:
 | OpenAI | `sk-...` or `sk-proj-...` |
 | Stripe secret and restricted keys | `sk_live_...`, `rk_live_...` |
 | AWS access key | `AKIA` followed by 16 characters |
+| AWS temporary access key (high, not critical, because it expires) | `ASIA` followed by 16 characters |
 | GitHub tokens | `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` |
 | Slack tokens | `xoxb-`, `xoxa-`, `xoxp-`, `xoxr-`, `xoxs-` |
+| xAI (Grok) | `xai-` followed by at least 80 characters |
+| Groq | `gsk_` followed by at least 52 characters |
+| Perplexity | `pplx-` followed by at least 48 characters |
+| Replicate | `r8_` followed by at least 37 characters |
 | Private keys | a PEM `BEGIN ... PRIVATE KEY` block (RSA, EC, OpenSSH, DSA, encrypted or plain) followed by real key data |
 | Supabase service role key | a JWT whose payload says `"role":"service_role"` |
 
@@ -270,7 +276,7 @@ Add the file to `.gitignore` (that's the fix). If it's a deliberately fake file 
 ### What it catches
 
 - `dangerouslyAllowBrowser: true` anywhere in your source.
-- `new OpenAI(...)` or `new Anthropic(...)` in a [client-side](#what-client-side-means-here) file.
+- `new OpenAI(...)`, `new Anthropic(...)`, `new GoogleGenAI(...)`, `new GoogleGenerativeAI(...)` or the Vercel AI SDK helpers `createOpenAI(...)`, `createAnthropic(...)` and `createGoogleGenerativeAI(...)` in a [client-side](#what-client-side-means-here) file.
 
 ### Why it matters
 
@@ -326,7 +332,7 @@ If the user supplies their own key in the browser (a "bring your own key" app) a
 
 ### What it catches
 
-Tables in the `public` schema that never get Row Level Security (RLS) switched on. vibepatrol reads every `.sql` file in the project (including `supabase/migrations/`), collects every `create table` and every `alter table ... enable row level security`, and reports tables that have the first but not the second. A table with no schema prefix counts as `public`. It handles `if not exists`, quoted names, SQL comments and any letter case.
+Tables in the `public` schema that never get Row Level Security (RLS) switched on. vibepatrol reads the `.sql` files that belong to a Supabase project (it has a `supabase/` folder, depends on `@supabase/*`, has a Supabase env variable, or the SQL itself uses `auth.uid()`, the `anon` or `authenticated` roles or the `storage` schema), including `supabase/migrations/`. Plain Postgres, MySQL or SQLite schemas are left alone. It collects every `create table` and every `alter table ... enable row level security`, and reports tables that have the first but not the second. A table with no schema prefix counts as `public`. It handles `if not exists`, quoted names, SQL comments and any letter case.
 
 Tables in other schemas aren't reported, because Supabase only exposes `public` through its API by default.
 

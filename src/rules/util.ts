@@ -223,12 +223,13 @@ export function adjustForDocs(
   return { severity: "medium", message: `${message} (in documentation or examples)` };
 }
 
-export type CommentStyle = "c" | "sql";
+export type CommentStyle = "c" | "sql" | "hash";
 
 /**
  * Replace comments with spaces, keeping every other character in place so offsets and line
  * numbers stay valid. Strings are left alone, so a `//` inside "https://x" is not a comment.
- * "c" covers `//` and `/* *\/` (JavaScript, TypeScript, Firebase rules); "sql" covers `--` and `/* *\/`.
+ * "c" covers `//` and `/* *\/` (JavaScript, TypeScript, Firebase rules); "sql" covers `--` and `/* *\/`;
+ * "hash" covers `#` (Python), and leaves triple-quoted strings alone.
  */
 export function blankComments(text: string, style: CommentStyle): string {
   const parts: string[] = [];
@@ -242,14 +243,18 @@ export function blankComments(text: string, style: CommentStyle): string {
   while (i < n) {
     const ch = text[i] as string;
     const next = text[i + 1];
-    if (ch === "/" && next === "*") {
+    if (style === "hash" && (ch === '"' || ch === "'") && text.startsWith(ch.repeat(3), i)) {
+      const end = text.indexOf(ch.repeat(3), i + 3);
+      i = end === -1 ? n : end + 3;
+    } else if (style !== "hash" && ch === "/" && next === "*") {
       const end = text.indexOf("*/", i + 2);
       const to = end === -1 ? n : end + 2;
       blank(i, to);
       i = to;
     } else if (
       (style === "c" && ch === "/" && next === "/") ||
-      (style === "sql" && ch === "-" && next === "-")
+      (style === "sql" && ch === "-" && next === "-") ||
+      (style === "hash" && ch === "#")
     ) {
       let to = text.indexOf("\n", i);
       if (to === -1) to = n;
@@ -259,7 +264,7 @@ export function blankComments(text: string, style: CommentStyle): string {
       i++;
       while (i < n) {
         const c = text[i] as string;
-        if (style === "c" && c === "\\") {
+        if (style !== "sql" && c === "\\") {
           i += 2;
           continue;
         }
@@ -272,7 +277,7 @@ export function blankComments(text: string, style: CommentStyle): string {
           break;
         }
         // Plain JavaScript strings end at the line break. Template literals and SQL strings may span lines.
-        if (c === "\n" && style === "c" && ch !== "`") break;
+        if (c === "\n" && style !== "sql" && ch !== "`") break;
         i++;
       }
     } else {
@@ -444,6 +449,31 @@ export function callArgs(text: string, openParen: number, limit = 2000): CallArg
   return null;
 }
 
+/**
+ * Offset of the ")" that closes the call whose "(" is at `openParen`, or -1 if it is not closed
+ * within `limit` characters. Understands nested brackets and string literals.
+ */
+export function matchingParen(text: string, openParen: number, limit = 20000): number {
+  let depth = 0;
+  let quote: string | null = null;
+  const end = Math.min(text.length, openParen + limit);
+  for (let i = openParen; i < end; i++) {
+    const ch = text[i] as string;
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
 const JS_FAMILY = new Set([
   ".js",
   ".jsx",
@@ -459,11 +489,13 @@ const JS_FAMILY = new Set([
 ]);
 
 /**
- * File text with comments blanked out for JavaScript-family files, so commented-out code is not
- * reported. Other files come back unchanged. Offsets and line numbers never move.
+ * File text with comments blanked out for JavaScript-family and Python files, so commented-out
+ * code is not reported. Other files come back unchanged. Offsets and line numbers never move.
  */
-export function withoutJsComments(relPath: string, text: string): string {
-  return JS_FAMILY.has(extname(relPath).toLowerCase()) ? blankComments(text, "c") : text;
+export function withoutComments(relPath: string, text: string): string {
+  const ext = extname(relPath).toLowerCase();
+  if (JS_FAMILY.has(ext)) return blankComments(text, "c");
+  return ext === ".py" ? blankComments(text, "hash") : text;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectFrontendSrc, isClientSide } from "../src/context.js";
+import { detectFrontendSrc, detectNextApp, isClientSide } from "../src/context.js";
 import { makeProject } from "./helpers.js";
 
 describe("isClientSide", () => {
@@ -46,6 +46,33 @@ describe("isClientSide", () => {
     expect(isClientSide("src/lib/api.ts")).toBe(false);
     expect(isClientSide("src/lib/api.ts", "", { frontendSrc: true })).toBe(true);
     expect(isClientSide("src/server/api.ts", "", { frontendSrc: true })).toBe(false);
+  });
+});
+
+describe("Next.js App Router", () => {
+  const next = { nextApp: true };
+
+  it("treats app/ files as Server Components unless they say use client", () => {
+    expect(isClientSide("app/page.tsx", "export default function P() {}", next)).toBe(false);
+    expect(isClientSide("src/app/page.tsx", "export default function P() {}", next)).toBe(false);
+    expect(isClientSide("app/Counter.tsx", '"use client";\nexport const C = 1;', next)).toBe(true);
+  });
+
+  it("leaves pages/, components/ and nested app folders alone", () => {
+    expect(isClientSide("pages/index.tsx", "", next)).toBe(true);
+    expect(isClientSide("components/Nav.tsx", "", next)).toBe(true);
+    expect(isClientSide("components/app/Button.tsx", "", next)).toBe(true);
+  });
+
+  it("changes nothing outside Next.js projects", () => {
+    expect(isClientSide("app/page.tsx", "")).toBe(true);
+  });
+
+  it("spots Next.js by its dependency or its config file", () => {
+    expect(detectNextApp(makeProject({ "package.json": '{"dependencies":{"next":"15.0.0"}}' }))).toBe(true);
+    expect(detectNextApp(makeProject({ "next.config.mjs": "export default {}" }))).toBe(true);
+    expect(detectNextApp(makeProject({ "package.json": '{"dependencies":{"react":"19"}}' }))).toBe(false);
+    expect(detectNextApp(makeProject({}))).toBe(false);
   });
 });
 

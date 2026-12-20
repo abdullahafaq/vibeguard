@@ -2,6 +2,7 @@ import { basename, extname } from "node:path";
 import { maskIn, maskSecret } from "../mask.js";
 import type { Finding, Rule, Severity } from "../types.js";
 import {
+  adjustForDocs,
   callArgs,
   codeFiles,
   envFiles,
@@ -11,17 +12,21 @@ import {
   makeSnippet,
   matchAll,
   stringMask,
-  withoutJsComments,
+  withoutComments,
 } from "./util.js";
 
-/** Collects findings for one file, at most one per rule per line. */
+/**
+ * Collects findings for one file, at most one per rule per line. A high finding in a test, an
+ * example or documentation is lowered to medium, the same as in the secret and database rules.
+ */
 function collector(ruleId: string, file: string, index: LineIndex, out: Finding[]) {
   const lines = new Set<number>();
   return (offset: number, severity: Severity, message: string, snippet?: string): void => {
     const { line } = index.position(offset);
     if (lines.has(line)) return;
     lines.add(line);
-    out.push(findingAt(ruleId, severity, file, index, offset, message, snippet));
+    const adjusted = adjustForDocs(file, severity, message);
+    out.push(findingAt(ruleId, adjusted.severity, file, index, offset, adjusted.message, snippet));
   };
 }
 
@@ -36,7 +41,7 @@ export function isStringLiteral(expr: string): boolean {
 // VP008: CORS open to every website
 // ---------------------------------------------------------------------------------------------
 
-const CORS_PATTERNS: { regex: RegExp; message: string }[] = [
+const CORS_PATTERNS: { regex: RegExp; message: string; needsCorsWord?: boolean }[] = [
   {
     regex: /Access-Control-Allow-Origin['"]?\s*[:,=]\s*['"]\*['"]/gi,
     message: "Access-Control-Allow-Origin is set to *, so any website can call this endpoint",
@@ -49,9 +54,14 @@ const CORS_PATTERNS: { regex: RegExp; message: string }[] = [
     regex: /\bcors\(\s*\)/g,
     message: "The cors middleware is used with no options, which allows every website",
   },
-  { regex: /\borigin\s*:\s*['"]\*['"]/g, message: "CORS origin is *, so any website can call this endpoint" },
+  {
+    regex: /\borigin\s*:\s*['"]\*['"]/g,
+    message: "CORS origin is *, so any website can call this endpoint",
+    needsCorsWord: true,
+  },
   {
     regex: /\borigin\s*:\s*true\b/g,
+    needsCorsWord: true,
     message: "CORS origin is set to true, which echoes back any website's origin, so every site is allowed",
   },
   {
@@ -68,8 +78,12 @@ const CORS_PATTERNS: { regex: RegExp; message: string }[] = [
   },
 ];
 
+/** The word "cors" (the cors package, @fastify/cors, a cors option) or a CORS header: the file really configures CORS. */
+const CORS_WORD = /\bcors\b|@\w+\/cors\b|Access-Control-/i;
+
+/** `credentials: true` (not the browser-side `withCredentials: true`) or the matching header or Python flag. */
 const CREDENTIALS =
-  /credentials\s*:\s*true|Access-Control-Allow-Credentials['"]?\s*[:,]\s*['"]?true|allow_credentials\s*=\s*True|supports_credentials\s*=\s*True/i;
+  /\bcredentials\s*:\s*true|Access-Control-Allow-Credentials['"]?\s*[:,]\s*['"]?true|allow_credentials\s*=\s*True|supports_credentials\s*=\s*True/i;
 
 const vp008: Rule = {
   id: "VP008",
@@ -99,11 +113,14 @@ const vp008: Rule = {
       if ([".yml", ".yaml", ".md"].includes(extname(file.relPath).toLowerCase())) continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP008", file.relPath, index, findings);
       const withCredentials = CREDENTIALS.test(text);
-      for (const { regex, message } of CORS_PATTERNS) {
+      const mentionsCors = CORS_WORD.test(text);
+      for (const { regex, message, needsCorsWord } of CORS_PATTERNS) {
+        // An origin option also appears in configs that have nothing to do with CORS.
+        if (needsCorsWord && !mentionsCors) continue;
         for (const match of matchAll(regex, text)) {
           add(
             match.index,
@@ -278,7 +295,7 @@ const vp009: Rule = {
       if (ext === ".sql" || ext === ".json" || ext === ".md") continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP009", file.relPath, index, findings);
 
@@ -328,7 +345,8 @@ const NEW_FUNCTION = /\bnew\s+Function\s*\(/g;
 const DANGEROUS_HTML = /dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:\s*([^}\n]*)/g;
 const INNER_HTML = /\.(innerHTML|outerHTML)\s*=(?!=)\s*([^;\n]*)/g;
 const V_HTML = /\bv-html\s*=\s*["']([^"']*)["']/g;
-const SANITISED = /sanitize|sanitise|purify|escape/i;
+/** A sanitiser or escaper (DOMPurify, sanitizeHtml, escapeHtml, sanitizedBody), but not "unescapedHtml" or "unsanitizedBody". */
+const SANITISED = /(?<!un|non|not)(?:sanitiz|sanitis|purif|escap)/i;
 const INSERT_ADJACENT = /\.insertAdjacentHTML\s*\(/g;
 const DOCUMENT_WRITE = /\bdocument\.write(?:ln)?\s*\(/g;
 
@@ -359,7 +377,7 @@ const vp010: Rule = {
       if ([".json", ".yml", ".yaml", ".toml", ".sql", ".xml"].includes(ext)) continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP010", file.relPath, index, findings);
 
@@ -451,6 +469,14 @@ export function constantString(text: string, name: string, python = false): stri
   return re.exec(text)?.[2] ?? null;
 }
 
+/** The value on an .env line: quotes removed, and an inline `# comment` cut off. */
+export function envValue(raw: string): string {
+  const text = raw.trim();
+  const quoted = /^(["'])(.*?)\1(?:\s+#.*|\s*)$/.exec(text);
+  if (quoted) return quoted[2] ?? "";
+  return text.replace(/\s+#.*$/, "").trim();
+}
+
 /** True when a secret value is too short or on the list of well-known defaults. */
 export function isWeakSecret(value: string): boolean {
   return value.length < 16 || WEAK_SECRETS.has(value.toLowerCase());
@@ -481,7 +507,7 @@ const vp012: Rule = {
     for (const file of codeFiles(ctx)) {
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP012", file.relPath, index, findings);
       const snippetWithout = (offset: number, secret: string): string => {
@@ -545,12 +571,12 @@ const vp012: Rule = {
       if (isExampleFile(file.relPath)) continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP012", file.relPath, index, findings);
       for (const match of matchAll(ENV_AUTH_SECRET, text)) {
         const name = match[1] ?? "";
-        const value = (match[2] ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
+        const value = envValue(match[2] ?? "");
         if (!value || !isWeakSecret(value)) continue;
         const reason = WEAK_SECRETS.has(value.toLowerCase())
           ? "a well-known default"
@@ -599,7 +625,7 @@ const vp013: Rule = {
       if (ext !== ".py" && ![".js", ".ts", ".mjs", ".cjs", ".mts", ".cts"].includes(ext)) continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP013", file.relPath, index, findings);
 
@@ -623,7 +649,7 @@ const vp013: Rule = {
       if (!basename(file.relPath).startsWith(".env.production")) continue;
       const raw = ctx.readFile(file.relPath);
       if (!raw) continue;
-      const text = withoutJsComments(file.relPath, raw);
+      const text = withoutComments(file.relPath, raw);
       const index = new LineIndex(raw);
       const add = collector("VP013", file.relPath, index, findings);
       for (const match of matchAll(FLASK_DEBUG_ENV, text)) {

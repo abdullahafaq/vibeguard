@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-21
+
+### Fixed
+
+- Next.js App Router: a file in `app/` or `src/app/` is a Server Component unless it starts with `"use client"`, so server code there (`new OpenAI()`, the Supabase service role key) is no longer reported as browser code by VP004 and VP006. Outside Next.js projects nothing changes.
+- VP018: one `.enableRLS()` or `pgPolicy` no longer hides every other Drizzle table in the same file. Each `pgTable` is checked on its own, and a comment that mentions `.enableRLS()` no longer counts.
+- VP005 only reads SQL from Supabase projects (a `supabase/` folder, a `@supabase/*` dependency, a Supabase env variable, or SQL that uses `auth.uid()` or the `anon` and `authenticated` roles). Plain Postgres, MySQL and SQLite schemas are no longer flagged.
+- A scan folder that can't be read is now an error (exit code 2) instead of "No issues found in 0 files". The library lists it as an unreadable skipped file.
+- VP010 no longer treats names like `unescapedHtml` and `unsanitizedBody` as sanitisers, so those XSS findings are no longer hidden.
+- `vibepatrol init`: the husky command now creates `.husky/` first, so it works when the folder doesn't exist yet.
+- VP006 ignores the key name inside a plain string such as help text. `process.env["SUPABASE_SERVICE_ROLE_KEY"]` is still reported.
+- VP002 and VP004 ignore commented-out code, and VP002 ignores commented lines in `.env` files.
+- VP008, VP009, VP012 and VP013 ignore `#` comments in Python files.
+- VP012 cuts an inline `# comment` off an `.env` value, so a short secret with a trailing comment is no longer treated as long.
+- VP008: `withCredentials: true` (a browser setting) no longer raises a wildcard to high, and `origin: true` or `origin: "*"` only count in files that mention CORS.
+- VP004, VP008, VP009 and VP012 lower high findings in tests, examples and documentation to medium, like the secret and database rules already did.
+
+### Added
+
+- VP001 recognises xAI (`xai-`), Groq (`gsk_`), Perplexity (`pplx-`) and Replicate (`r8_`) keys, and temporary AWS keys (`ASIA`, rated high).
+- VP004 also flags `new GoogleGenAI(`, `new GoogleGenerativeAI(` and the Vercel AI SDK helpers `createOpenAI(`, `createAnthropic(` and `createGoogleGenerativeAI(` in browser code.
+- "I leaked a key" now links to the key pages for Slack, Resend, SendGrid, npm, Hugging Face, xAI, Groq, Perplexity and Replicate.
+
+### Changed
+
+- The README and CI guide use `actions/checkout@v7`, the same as `vibepatrol init`.
+- The GitHub Action, the agent skill, the manifests and the docs pin vibepatrol 0.2.3. The issue templates use `0.2.3` as the example version.
+
 ## [0.2.2] - 2026-12-21
 
 ### Fixed
@@ -92,7 +120,8 @@ The first release.
 - A composite GitHub Action (`abdullahafaq/vibepatrol@v0`) with SARIF upload.
 - Docs: rules reference, CI guide, "I leaked a key, what now?", FAQ and architecture guide.
 
-[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/abdullahafaq/vibepatrol/compare/v0.1.0...v0.2.0

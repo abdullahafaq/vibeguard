@@ -1,6 +1,6 @@
 {
   "name": "vibepatrol",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A safety check for apps you built with AI. Finds the mistakes that leak keys, data and money, and tells you how to fix them in plain English.",
   "keywords": [
     "security",

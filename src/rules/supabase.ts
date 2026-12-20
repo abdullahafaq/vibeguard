@@ -8,6 +8,8 @@ import {
   isEnvFile,
   LineIndex,
   matchAll,
+  matchingParen,
+  stringMask,
 } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
@@ -64,10 +66,25 @@ interface TableState {
 /** Order file paths the way migration tools do: by name, with numbers compared as numbers. */
 const byPath = (a: string, b: string): number => a.localeCompare(b, "en", { numeric: true });
 
-/** Replay every SQL file in filename order and return the final Row Level Security state per table. */
+/** Things only a Supabase database has: its auth helpers, its API roles and its storage schema. */
+const SUPABASE_SQL_HINT =
+  /\bauth\s*\.\s*(?:uid|jwt|role|users)\b|\bstorage\s*\.\s*(?:objects|buckets)\b|\bto\s+(?:[\w",\s]*,\s*)?(?:anon|authenticated|service_role)\b|\bsupabase\b/i;
+
+/**
+ * Replay every SQL file in filename order and return the final Row Level Security state per table.
+ * Only SQL that belongs to a Supabase project counts (see supabaseDirs), or that uses something only
+ * Supabase has (auth.uid(), the anon or authenticated roles). Plain Postgres, MySQL or SQLite
+ * schemas have no public API to protect, so they are left alone.
+ */
 export function analyseSql(ctx: RuleContext): Map<string, TableState> {
+  const projects = supabaseDirs(ctx);
+  for (const file of ctx.files) {
+    if (extname(file.relPath).toLowerCase() !== ".sql") continue;
+    if (SUPABASE_SQL_HINT.test(stripSqlComments(ctx.readFile(file.relPath))))
+      projects.add(dirOf(file.relPath));
+  }
   const sqlFiles = ctx.files
-    .filter((f) => extname(f.relPath).toLowerCase() === ".sql")
+    .filter((f) => extname(f.relPath).toLowerCase() === ".sql" && inSupabaseProject(projects, f.relPath))
     .map((f) => f.relPath)
     .sort(byPath);
   const states = new Map<string, TableState>();
@@ -167,6 +184,16 @@ const vp005: Rule = {
 // ---------------------------------------------------------------------------------------------
 
 const SERVICE_ROLE_TOKEN = /\b\w*service[_-]?role\w*/gi;
+/** A string that is the argument of an env lookup: `process.env["X"]`, `env.get("X")`, `getenv("X")`. */
+const ENV_LOOKUP_BEFORE = /(?:\benv\s*\[|\benv\.get\s*\(|\bgetenv\s*\()\s*$/;
+
+/** True when the match sits in a string that is not the name of an env variable being read. */
+function isPlainStringMention(text: string, inString: Uint8Array, offset: number): boolean {
+  if (!inString[offset]) return false;
+  let start = offset;
+  while (start > 0 && inString[start - 1]) start--;
+  return !ENV_LOOKUP_BEFORE.test(text.slice(Math.max(0, start - 30), start));
+}
 
 /** True for names that clearly point at the service role key, not at a role list or a helper function. */
 function isServiceRoleKeyName(token: string): boolean {
@@ -206,8 +233,10 @@ const vp006: Rule = {
       const text = blankComments(raw, "c");
       const index = new LineIndex(raw);
       const lines = new Set<number>();
+      const inString = stringMask(text);
       for (const match of matchAll(SERVICE_ROLE_TOKEN, text)) {
         if (!isServiceRoleKeyName(match[0])) continue;
+        if (isPlainStringMention(text, inString, match.index)) continue;
         const { line } = index.position(match.index);
         if (lines.has(line)) continue;
         lines.add(line);
@@ -304,7 +333,10 @@ const vp017: Rule = {
 // ---------------------------------------------------------------------------------------------
 
 const DRIZZLE_TABLE = /\bpgTable\s*\(\s*(["'`])([\w-]+)\1/g;
-const DRIZZLE_RLS_SIGNS = /\.enableRLS\s*\(|\bpgPolicy\s*\(|\.withRLS\s*\(/;
+/** Signs inside the pgTable(...) call itself: a policy in its extra-config callback. */
+const DRIZZLE_INSIDE_SIGNS = /\bpgPolicy\s*\(|\.withRLS\s*\(/;
+/** Calls chained right after pgTable(...), such as `.enableRLS()`. */
+const DRIZZLE_CHAIN = /^(?:\s*\.\s*\w+\s*\([^()]*\))+/;
 /** A Prisma model: either all on one line (`model X { id Int @id }`) or a block that ends with `}` at the start of a line. */
 const PRISMA_MODEL = /^[ \t]*model[ \t]+(\w+)\s*(?:\{([^\n{}]*)\}[ \t]*(?:\/\/[^\n]*)?$|\{([\s\S]*?)^\})/gm;
 
@@ -347,6 +379,24 @@ export function inSupabaseProject(dirs: Set<string>, relPath: string): boolean {
   }
 }
 
+/**
+ * Does this one `pgTable(...)` declaration turn on RLS in code? That means `.enableRLS()` right
+ * after it, a `pgPolicy(...)` or `.withRLS(` inside it, or a `pgPolicy(...).link(table)` elsewhere.
+ * Other tables in the same file do not count. Comments must already be blanked.
+ */
+function drizzleTableHasRls(text: string, at: number, matchLength: number): boolean {
+  const open = text.indexOf("(", at);
+  const close = open === -1 || open > at + matchLength ? -1 : matchingParen(text, open);
+  if (close === -1) return false;
+  if (DRIZZLE_INSIDE_SIGNS.test(text.slice(open, close))) return true;
+  if (/\.\s*(?:enableRLS|withRLS)\s*\(/.test(DRIZZLE_CHAIN.exec(text.slice(close + 1))?.[0] ?? ""))
+    return true;
+  const variable = /\b(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*$/.exec(
+    text.slice(Math.max(0, at - 120), at),
+  )?.[1];
+  return variable !== undefined && new RegExp(String.raw`\.link\s*\(\s*${variable}\s*\)`).test(text);
+}
+
 const vp018: Rule = {
   id: "VP018",
   title: "ORM table without Row Level Security",
@@ -385,13 +435,13 @@ const vp018: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       if (!text.includes("pgTable")) continue;
-      if (DRIZZLE_RLS_SIGNS.test(text)) continue;
       const raw = blankComments(text, "c");
       const index = new LineIndex(text);
       const seen = new Set<string>();
       for (const match of matchAll(DRIZZLE_TABLE, raw)) {
         const name = match[2] ?? "";
         if (seen.has(name) || handled(name)) continue;
+        if (drizzleTableHasRls(raw, match.index, match[0].length)) continue;
         seen.add(name);
         const base = `Drizzle table "${name}" has no migration that turns on Row Level Security`;
         const adjusted = adjustForDocs(file.relPath, "medium", base);

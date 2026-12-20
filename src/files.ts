@@ -271,7 +271,8 @@ export function walk(root: string): WalkResult {
     try {
       entries = readdirSync(absDir, { withFileTypes: true });
     } catch {
-      if (relDir) skipped.push({ file: relDir, reason: "unreadable" });
+      // An unreadable scan root is listed as "." so the scan is never reported as a clean 0 files.
+      skipped.push({ file: relDir || ".", reason: "unreadable" });
       return;
     }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

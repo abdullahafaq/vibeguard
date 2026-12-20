@@ -39,6 +39,6 @@ body:
     id: version
     attributes:
       label: vibepatrol version
-      placeholder: 0.2.2
+      placeholder: 0.2.3
     validations:
       required: true
