@@ -19,14 +19,14 @@ A safety check for apps built with AI. It runs on this machine, makes no network
 1. Run the pinned version from the project root. Node 20 or newer is required.
 
    ```bash
-   npx --yes vibepatrol@0.2.3 . --fail-on none --no-color
+   npx --yes vibepatrol@0.2.4 . --fail-on none --no-color
    ```
 
    Use `--format json` if you want to parse the result. Each finding has a rule id, severity, file, line, a masked snippet, `why`, `fix` and a `fingerprint`.
 2. Read the summary line and the list of skipped files. If any file was skipped (too large, unreadable or an unsupported text encoding), say so in your report. Never describe the project as clean when files were skipped.
 3. Fix findings in order: critical, then high. Take them one at a time.
    - Make the smallest change that removes the problem. Do not refactor around it.
-   - Run `npx --yes vibepatrol@0.2.3 explain <RULE_ID>` when you need the full reasoning or a before and after example.
+   - Run `npx --yes vibepatrol@0.2.4 explain <RULE_ID>` when you need the full reasoning or a before and after example.
    - Medium and low findings: list them for the user and fix them only if asked.
 4. Re-run the scan after each fix. Stop when no critical or high findings remain, or when a finding needs a decision from the user.
 5. Report: what was found, what you changed, what remains and why, and which files were skipped.

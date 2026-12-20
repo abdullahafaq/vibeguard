@@ -100,7 +100,7 @@ export function looksLikePlaceholder(token: string, after: string, needsMixed: b
     return true;
   }
   if (needsMixed) {
-    const body = token.replace(/^[a-z]+[-_](?:[a-z]+[-_])?/i, "");
+    const body = token.replace(/^[a-z][a-z0-9]*[-_](?:[a-z]+[-_])?/i, "");
     if (!/[0-9]/.test(body) || !/[A-Za-z]/.test(body)) return true;
   }
   return false;
@@ -124,7 +124,7 @@ export function isServiceRoleJwt(payload: string): boolean {
 
 /** The part of a key after its vendor prefix ("sk-ant-", "ghp_" and so on). */
 function keyBody(token: string): string {
-  return token.replace(/^[a-z]+[-_](?:[a-z]+[-_])?/i, "").replace(/^AIza|^AKIA|^ASIA|^SG\./, "");
+  return token.replace(/^[a-z][a-z0-9]*[-_](?:[a-z]+[-_])?/i, "").replace(/^AIza|^AKIA|^ASIA|^SG\./, "");
 }
 
 function where(ctx: RuleContext, relPath: string): string {

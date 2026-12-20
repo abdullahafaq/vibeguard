@@ -84,7 +84,7 @@ const SECRET_SHAPES: RegExp[] = [
   /\bpplx-[A-Za-z0-9]{48,}/g,
   /\br8_[A-Za-z0-9]{37,}/g,
   /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,
-  /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/g,
+  /\bre_(?:[A-Za-z0-9]{6,}_[A-Za-z0-9]{16,}|[A-Za-z0-9]{32,})\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
 ];
 

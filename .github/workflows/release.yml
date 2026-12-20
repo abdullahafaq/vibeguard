@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.2.3 to publish. Publishing uses npm trusted publishing (no token).
+# Push a tag like v0.2.4 to publish. Publishing uses npm trusted publishing (no token).
 # See "Releasing" in CONTRIBUTING.md.
 on:
   push:

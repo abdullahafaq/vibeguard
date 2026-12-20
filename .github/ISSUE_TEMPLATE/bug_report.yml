@@ -39,7 +39,7 @@ body:
     attributes:
       label: vibepatrol version
       description: Output of `npx vibepatrol --version`
-      placeholder: 0.2.3
+      placeholder: 0.2.4
     validations:
       required: true
   - type: input

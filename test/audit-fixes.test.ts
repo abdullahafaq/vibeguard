@@ -351,3 +351,51 @@ describe("VP008 CORS context", () => {
     expect(await findingsFor(root, "VP008")).toHaveLength(1);
   });
 });
+
+describe("second review follow-ups", () => {
+  it("VP010 also sees through non_, not_ and no prefixes", async () => {
+    const root = makeProject({
+      "a.js": [
+        "el.innerHTML = non_sanitized;",
+        "el.innerHTML = not_escaped;",
+        "el.innerHTML = noSanitize;",
+        "el.innerHTML = sanitize(unescapedInput);",
+        "",
+      ].join("\n"),
+    });
+    expect((await findingsFor(root, "VP010")).map((f) => f.line)).toEqual([1, 2, 3]);
+  });
+
+  it("VP001 treats a letters-only r8_ token as a placeholder", async () => {
+    const root = makeProject({
+      "src/a.ts": `const t = "${"r8"}_${"abcdefghijklmnopqrstuvwxyzabcdefghijkl"}";\n`,
+    });
+    expect(await findingsFor(root, "VP001")).toEqual([]);
+  });
+
+  it("masks every Resend key shape VP001 finds", async () => {
+    const key = `${"re"}_${tok(36, 11)}`;
+    const root = makeProject({ "src/a.ts": `const k = "${key}";\n` });
+    const [finding] = await findingsFor(root, "VP001");
+    expect(finding).toBeDefined();
+    expect(finding?.snippet).not.toContain(key);
+  });
+
+  it("VP009 skips a template whose only interpolation is placeholders", async () => {
+    const root = makeProject({
+      "server/db.js": [
+        "db.query(`SELECT * FROM t WHERE id IN (${ids.map(() => '?').join(',')})`, ids);",
+        "db.query(`SELECT * FROM t WHERE id = ${id}`);",
+        "",
+      ].join("\n"),
+    });
+    expect((await findingsFor(root, "VP009")).map((f) => f.line)).toEqual([2]);
+  });
+
+  it("VP006 sees optional chaining env lookups", async () => {
+    const root = makeProject({
+      "components/A.tsx": 'const b = process.env?.["SUPABASE_SERVICE_ROLE_KEY"];\n',
+    });
+    expect(await findingsFor(root, "VP006")).toHaveLength(1);
+  });
+});

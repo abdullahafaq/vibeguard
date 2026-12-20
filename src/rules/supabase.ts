@@ -184,8 +184,8 @@ const vp005: Rule = {
 // ---------------------------------------------------------------------------------------------
 
 const SERVICE_ROLE_TOKEN = /\b\w*service[_-]?role\w*/gi;
-/** A string that is the argument of an env lookup: `process.env["X"]`, `env.get("X")`, `getenv("X")`. */
-const ENV_LOOKUP_BEFORE = /(?:\benv\s*\[|\benv\.get\s*\(|\bgetenv\s*\()\s*$/;
+/** A string that is the argument of an env lookup: `process.env["X"]`, `process.env?.["X"]`, `env.get("X")`, `getenv("X")`. */
+const ENV_LOOKUP_BEFORE = /(?:\benv\s*(?:\?\.)?\s*\[|\benv\.get\s*\(|\bgetenv\s*\()\s*$/;
 
 /** True when the match sits in a string that is not the name of an env variable being read. */
 function isPlainStringMention(text: string, inString: Uint8Array, offset: number): boolean {

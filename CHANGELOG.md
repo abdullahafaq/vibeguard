@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-21
+
+### Fixed
+
+- Resend keys that VP001 finds are now always masked in the output. The masking pattern was narrower than the rule.
+- VP010 no longer trusts names such as `non_sanitized`, `not_escaped` or `noSanitize` as proof that a value was sanitised.
+- VP001 reads the `r8_` Replicate prefix correctly, so a letters-only placeholder is no longer reported.
+- VP009 skips query templates whose only interpolation is a list of placeholders, matching the other SQL checks.
+- VP006 recognises `process.env?.["SUPABASE_SERVICE_ROLE_KEY"]`.
+
 ## [0.2.3] - 2026-12-21
 
 ### Fixed
@@ -120,7 +130,8 @@ The first release.
 - A composite GitHub Action (`abdullahafaq/vibepatrol@v0`) with SARIF upload.
 - Docs: rules reference, CI guide, "I leaked a key, what now?", FAQ and architecture guide.
 
-[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.0...v0.2.1

@@ -301,7 +301,7 @@ const vp009: Rule = {
 
       for (const match of matchAll(CALL_WITH_TEMPLATE, text)) {
         const body = match[1] ?? "";
-        if (body.includes("${") && SQL_SHAPE.test(body)) {
+        if (body.includes("${") && SQL_SHAPE.test(body) && hasRiskyInterpolation(body)) {
           add(match.index, "high", "SQL query built by dropping values into a template string");
         }
       }
@@ -345,8 +345,12 @@ const NEW_FUNCTION = /\bnew\s+Function\s*\(/g;
 const DANGEROUS_HTML = /dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:\s*([^}\n]*)/g;
 const INNER_HTML = /\.(innerHTML|outerHTML)\s*=(?!=)\s*([^;\n]*)/g;
 const V_HTML = /\bv-html\s*=\s*["']([^"']*)["']/g;
-/** A sanitiser or escaper (DOMPurify, sanitizeHtml, escapeHtml, sanitizedBody), but not "unescapedHtml" or "unsanitizedBody". */
-const SANITISED = /(?<!un|non|not)(?:sanitiz|sanitis|purif|escap)/i;
+/** A sanitiser or escaper (DOMPurify, sanitizeHtml, escapeHtml, sanitizedBody). */
+const SANITISER = /sanitiz|sanitis|purif|escap/i;
+/** Names that say the opposite: unescapedHtml, unsanitizedBody, non_sanitized, not_escaped, noSanitize. */
+const NOT_SANITISED = /(?:un|non|not|no)[_-]?(?:sanitiz|sanitis|purif|escap)/gi;
+/** True when the value goes through a sanitiser, ignoring names that say it did not. */
+const SANITISED = { test: (value: string) => SANITISER.test(value.replace(NOT_SANITISED, "")) };
 const INSERT_ADJACENT = /\.insertAdjacentHTML\s*\(/g;
 const DOCUMENT_WRITE = /\bdocument\.write(?:ln)?\s*\(/g;
 

@@ -57,7 +57,7 @@ npx vibepatrol explain VP005
 In CI or anywhere you want repeatable results, pin the version so a new release never changes your build:
 
 ```bash
-npx --yes vibepatrol@0.2.3 . --fail-on high
+npx --yes vibepatrol@0.2.4 . --fail-on high
 ```
 
 ## What it checks
@@ -152,7 +152,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: abdullahafaq/vibepatrol@v0.2.3
+      - uses: abdullahafaq/vibepatrol@v0.2.4
         with:
           fail-on: high          # critical | high | medium | low | none
           fail-on-skipped: true  # a partial scan is not an all-clear
@@ -175,7 +175,7 @@ vibepatrol ships an [Agent Skill](https://agentskills.io) so your coding agent c
 | **OpenCode and others** | `npx skills add abdullahafaq/vibepatrol` (Node 22.20 or newer) |
 | **Manual** | Copy `skills/vibepatrol` into `.agents/skills/` (project) or `~/.agents/skills/` (global) |
 
-Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.3`, so it needs Node 20 or newer on the machine.
+Only the Claude Code manifest has been validated (`claude plugin validate`); the other routes follow each agent's documented format and have not been run end to end. See [docs/AGENTS.md](docs/AGENTS.md) for details and troubleshooting. The skill calls `npx --yes vibepatrol@0.2.4`, so it needs Node 20 or newer on the machine.
 
 ## I leaked a key, what now?
 
