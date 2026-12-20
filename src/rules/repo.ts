@@ -3,11 +3,11 @@ import { join } from "node:path";
 import type { Finding, Rule } from "../types.js";
 
 // ---------------------------------------------------------------------------------------------
-// VG011: missing or thin .gitignore
+// VP011: missing or thin .gitignore
 // ---------------------------------------------------------------------------------------------
 
-const vg011: Rule = {
-  id: "VG011",
+const vp011: Rule = {
+  id: "VP011",
   title: "Missing or thin .gitignore",
   severity: "low",
   category: "repo",
@@ -38,7 +38,7 @@ const vg011: Rule = {
     if (!ignore) {
       return [
         {
-          ruleId: "VG011",
+          ruleId: "VP011",
           severity: "low",
           file: ".gitignore",
           message: "No .gitignore in the project root, so git add . will commit everything",
@@ -49,7 +49,7 @@ const vg011: Rule = {
     const findings: Finding[] = [];
     if (hasPackageJson && !ignore("node_modules", true)) {
       findings.push({
-        ruleId: "VG011",
+        ruleId: "VP011",
         severity: "low",
         file: ".gitignore",
         message: ".gitignore does not cover node_modules",
@@ -57,7 +57,7 @@ const vg011: Rule = {
     }
     if (!ignore(".env", false) && !ignore(".env.local", false)) {
       findings.push({
-        ruleId: "VG011",
+        ruleId: "VP011",
         severity: "low",
         file: ".gitignore",
         message: ".gitignore does not cover .env files",
@@ -67,4 +67,4 @@ const vg011: Rule = {
   },
 };
 
-export const repoRules: Rule[] = [vg011];
+export const repoRules: Rule[] = [vp011];

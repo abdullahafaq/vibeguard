@@ -4,7 +4,7 @@ import { findingsFor, makeProject } from "./helpers.js";
 
 // Risky patterns below are split with "§", which makeProject() removes. See test/helpers.ts.
 
-describe("VG008 CORS open to every website", () => {
+describe("VP008 CORS open to every website", () => {
   it("flags wildcard origins in Express, headers, Python and config files", async () => {
     const root = makeProject({
       "server/index.js": "app.use(cors§());\n",
@@ -13,7 +13,7 @@ describe("VG008 CORS open to every website", () => {
       "vercel.json":
         '{ "headers": [{ "source": "/api/(.*)", "headers": [{ "key": "Access-Control-§Allow-Origin", "value": "*" }] }] }\n',
     });
-    const findings = await findingsFor(root, "VG008");
+    const findings = await findingsFor(root, "VP008");
     expect(findings.map((f) => f.file).sort()).toEqual([
       "api/hello.ts",
       "main.py",
@@ -27,7 +27,7 @@ describe("VG008 CORS open to every website", () => {
     const root = makeProject({
       "server.ts": "app.use(cors({ origin§: true, credentials: true }));\n",
     });
-    const findings = await findingsFor(root, "VG008");
+    const findings = await findingsFor(root, "VP008");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("high");
     expect(findings[0]?.message).toContain("with credentials allowed");
@@ -38,18 +38,18 @@ describe("VG008 CORS open to every website", () => {
       "server.ts": 'app.use(cors({ origin: ["https://my-app.com"], credentials: true }));\n',
       "api/x.ts": "res.setHeader('Access-Control-Allow-Origin', 'https://my-app.com');\n",
     });
-    expect(await findingsFor(root, "VG008")).toEqual([]);
+    expect(await findingsFor(root, "VP008")).toEqual([]);
   });
 });
 
-describe("VG009 SQL built by gluing strings together", () => {
+describe("VP009 SQL built by gluing strings together", () => {
   it("flags template literals passed to query functions", async () => {
     const root = makeProject({
       "api/users.ts": "const rows = await db.query(`SEL§ECT * FROM users WHERE id = ${req.query.id}`);\n",
       "lib/prisma.ts": "await prisma.$queryRaw§Unsafe(`SEL§ECT * FROM posts WHERE slug = '${slug}'`);\n",
       "lib/knex.js": "knex.raw(`DEL§ETE FROM sessions WHERE user_id = ${id}`);\n",
     });
-    const files = (await findingsFor(root, "VG009")).map((f) => f.file).sort();
+    const files = (await findingsFor(root, "VP009")).map((f) => f.file).sort();
     expect(files).toEqual(["api/users.ts", "lib/knex.js", "lib/prisma.ts"]);
   });
 
@@ -59,7 +59,7 @@ describe("VG009 SQL built by gluing strings together", () => {
       "app.py": 'cursor.execute(f"SEL§ECT * FROM users WHERE id = {user_id}")\n',
       "legacy.py": "cursor.execute(\"UPD§ATE users SET name = '%s'\" % name)\n",
     });
-    const findings = await findingsFor(root, "VG009");
+    const findings = await findingsFor(root, "VP009");
     expect(findings.map((f) => f.message).sort()).toEqual([
       "SQL query built by joining strings with +",
       "SQL query built with % or .format()",
@@ -76,11 +76,11 @@ describe("VG009 SQL built by gluing strings together", () => {
       "e.py": 'cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))\n',
       "f.ts": 'const label = "Delete this item? " + name;\n',
     });
-    expect(await findingsFor(root, "VG009")).toEqual([]);
+    expect(await findingsFor(root, "VP009")).toEqual([]);
   });
 });
 
-describe("VG010 code that runs or renders untrusted input", () => {
+describe("VP010 code that runs or renders untrusted input", () => {
   it("flags eval, the Function constructor, raw HTML and v-html", async () => {
     const root = makeProject({
       "src/calc.js": "const result = ev§al(userInput);\nconst fn = new Func§tion('a', body);\n",
@@ -88,7 +88,7 @@ describe("VG010 code that runs or renders untrusted input", () => {
       "public/app.js": "el.inner§HTML = location.hash.slice(1);\n",
       "components/Note.vue": '<template><div v-§html="note.body"></div></template>\n',
     });
-    const findings = await findingsFor(root, "VG010");
+    const findings = await findingsFor(root, "VP010");
     expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([
       "components/Note.vue:1",
       "components/Post.tsx:1",
@@ -107,7 +107,7 @@ describe("VG010 code that runs or renders untrusted input", () => {
       "c.vue": '<div v-§html="sanitize(body)"></div>\n',
       "d.js": "if (el.inner§HTML === other) {}\n",
     });
-    expect(await findingsFor(root, "VG010")).toEqual([]);
+    expect(await findingsFor(root, "VP010")).toEqual([]);
   });
 
   it("isStringLiteral spots plain strings only", () => {
@@ -120,7 +120,7 @@ describe("VG010 code that runs or renders untrusted input", () => {
   });
 });
 
-describe("VG012 weak or hardcoded auth secret", () => {
+describe("VP012 weak or hardcoded auth secret", () => {
   it("flags hardcoded JWT secrets and default session secrets, without printing them", async () => {
     const root = makeProject({
       "auth.js": [
@@ -130,7 +130,7 @@ describe("VG012 weak or hardcoded auth secret", () => {
       "auth.py": 'token = jwt.§encode(payload, "dev-secret-value", algorithm="HS256")\n',
       "lib/jose.ts": 'import { SignJWT } from "jose";\nconst key = new Text§Encoder().encode("short");\n',
     });
-    const findings = await findingsFor(root, "VG012");
+    const findings = await findingsFor(root, "VP012");
     expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([
       "auth.js:1",
       "auth.js:2",
@@ -148,7 +148,7 @@ describe("VG012 weak or hardcoded auth secret", () => {
       ".env.local":
         'NEXTAUTH_SECRET="changeme"\nJWT_SECRET=abc123\nAUTH_SECRET=Zq8vR2kL9mN4pX7tW1yB6cD3fG5hJ0sA\n',
     });
-    const findings = await findingsFor(root, "VG012");
+    const findings = await findingsFor(root, "VP012");
     expect(findings.map((f) => f.message)).toEqual([
       "NEXTAUTH_SECRET is a well-known default",
       "JWT_SECRET is shorter than 16 characters",
@@ -162,7 +162,7 @@ describe("VG012 weak or hardcoded auth secret", () => {
         "const token = jwt.§sign(payload, process.env.JWT_SECRET!);\nconst k = new Text§Encoder().encode('hi');\n",
       ".env.example": "NEXTAUTH_SECRET=\nJWT_SECRET=changeme\n",
     });
-    expect(await findingsFor(root, "VG012")).toEqual([]);
+    expect(await findingsFor(root, "VP012")).toEqual([]);
   });
 
   it("isWeakSecret checks length and the default list", () => {
@@ -173,7 +173,7 @@ describe("VG012 weak or hardcoded auth secret", () => {
   });
 });
 
-describe("VG013 debug mode left on", () => {
+describe("VP013 debug mode left on", () => {
   it("flags Django, Flask and Express debug settings", async () => {
     const root = makeProject({
       "mysite/settings.py": "import os\nDEB§UG = True\n",
@@ -181,7 +181,7 @@ describe("VG013 debug mode left on", () => {
       ".env.production": "FLASK_§DEBUG=1\n",
       "server.js": "app.set('env', 'develop§ment');\n",
     });
-    const findings = await findingsFor(root, "VG013");
+    const findings = await findingsFor(root, "VP013");
     expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([
       ".env.production:1",
       "app.py:2",
@@ -196,6 +196,6 @@ describe("VG013 debug mode left on", () => {
       "app.py": "app.run(debug=False)\n",
       ".env.development": "FLASK_§DEBUG=1\n",
     });
-    expect(await findingsFor(root, "VG013")).toEqual([]);
+    expect(await findingsFor(root, "VP013")).toEqual([]);
   });
 });

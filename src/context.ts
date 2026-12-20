@@ -5,7 +5,7 @@ import { basename, extname, join } from "node:path";
  * "Does this file end up in the browser?"
  *
  * This is a deliberately simple heuristic, not a bundler. It is used to make messages more
- * specific ("...in a file the browser loads") and to decide a few rules (VG004, VG006) that only
+ * specific ("...in a file the browser loads") and to decide a few rules (VP004, VP006) that only
  * matter for browser code. The order of checks:
  *
  * 1. Only JavaScript-family files can be client-side (.js .jsx .ts .tsx .mjs .cjs .vue .svelte

@@ -3,7 +3,7 @@ import type { Finding, Rule } from "../types.js";
 import { codeFiles, findingAt, LineIndex, matchAll } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
-// VG005: Supabase table without Row Level Security
+// VP005: Supabase table without Row Level Security
 // ---------------------------------------------------------------------------------------------
 
 /** A table name, optionally schema-qualified, optionally "quoted". */
@@ -32,8 +32,8 @@ export function stripSqlComments(sql: string): string {
     .replace(/--[^\n]*/g, (m) => " ".repeat(m.length));
 }
 
-const vg005: Rule = {
-  id: "VG005",
+const vp005: Rule = {
+  id: "VP005",
   title: "Supabase table without Row Level Security",
   severity: "high",
   category: "database",
@@ -82,7 +82,7 @@ const vg005: Rule = {
       reported.add(table.key);
       findings.push(
         findingAt(
-          "VG005",
+          "VP005",
           "high",
           table.file,
           table.index,
@@ -96,13 +96,13 @@ const vg005: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG006: Supabase service role key used in browser code
+// VP006: Supabase service role key used in browser code
 // ---------------------------------------------------------------------------------------------
 
 const SERVICE_ROLE = /SUPABASE_SERVICE_ROLE\w*|SERVICE_ROLE_KEY|\bservice_role\b/g;
 
-const vg006: Rule = {
-  id: "VG006",
+const vp006: Rule = {
+  id: "VP006",
   title: "Supabase service role key used in browser code",
   severity: "critical",
   category: "database",
@@ -117,7 +117,7 @@ const vg006: Rule = {
     "     createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)",
     "2. Anything that really needs admin rights goes in a server route, a server action or a Supabase",
     "   Edge Function, reading the service role key from a server-only env variable.",
-    "3. Make sure Row Level Security is on for every table (see VG005), so the anon key is safe.",
+    "3. Make sure Row Level Security is on for every table (see VP005), so the anon key is safe.",
     "4. If the service role key was ever shipped, roll it in the Supabase dashboard",
     "   (Project Settings > API keys) and update your server env.",
   ].join("\n"),
@@ -136,7 +136,7 @@ const vg006: Rule = {
         lines.add(line);
         findings.push(
           findingAt(
-            "VG006",
+            "VP006",
             "critical",
             file.relPath,
             index,
@@ -150,4 +150,4 @@ const vg006: Rule = {
   },
 };
 
-export const supabaseRules: Rule[] = [vg005, vg006];
+export const supabaseRules: Rule[] = [vp005, vp006];

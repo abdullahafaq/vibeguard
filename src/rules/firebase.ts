@@ -3,7 +3,7 @@ import type { Finding, Rule } from "../types.js";
 import { findingAt, LineIndex, matchAll } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
-// VG007: Firebase rules let anyone read or write
+// VP007: Firebase rules let anyone read or write
 // ---------------------------------------------------------------------------------------------
 
 /** `allow read, write: if true;` and friends. */
@@ -25,8 +25,8 @@ function describe(ops: string): string {
   return "read";
 }
 
-const vg007: Rule = {
-  id: "VG007",
+const vp007: Rule = {
+  id: "VP007",
   title: "Firebase rules let anyone read or write",
   severity: "critical",
   category: "database",
@@ -71,7 +71,7 @@ const vg007: Rule = {
           const op = match[1] === "write" ? "write" : "read";
           findings.push(
             findingAt(
-              "VG007",
+              "VP007",
               "critical",
               file.relPath,
               index,
@@ -88,7 +88,7 @@ const vg007: Rule = {
           const ops = describe(match[1] ?? "");
           findings.push(
             findingAt(
-              "VG007",
+              "VP007",
               "critical",
               file.relPath,
               index,
@@ -106,4 +106,4 @@ const vg007: Rule = {
   },
 };
 
-export const firebaseRules: Rule[] = [vg007];
+export const firebaseRules: Rule[] = [vp007];

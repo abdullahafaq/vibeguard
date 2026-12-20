@@ -2,14 +2,14 @@ import type { Finding, Rule } from "../types.js";
 import { codeFiles, findingAt, LineIndex, matchAll } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
-// VG004: AI SDK called straight from the browser
+// VP004: AI SDK called straight from the browser
 // ---------------------------------------------------------------------------------------------
 
 const ALLOW_BROWSER = /\bdangerouslyAllowBrowser\s*:\s*true\b/g;
 const NEW_CLIENT = /\bnew\s+(OpenAI|Anthropic)\s*\(/g;
 
-const vg004: Rule = {
-  id: "VG004",
+const vp004: Rule = {
+  id: "VP004",
   title: "AI SDK called straight from the browser",
   severity: "high",
   category: "ai",
@@ -45,7 +45,7 @@ const vg004: Rule = {
         const { line } = index.position(offset);
         if (lines.has(line)) return;
         lines.add(line);
-        findings.push(findingAt("VG004", "high", file.relPath, index, offset, message));
+        findings.push(findingAt("VP004", "high", file.relPath, index, offset, message));
       };
 
       for (const match of matchAll(ALLOW_BROWSER, text)) {
@@ -61,4 +61,4 @@ const vg004: Rule = {
   },
 };
 
-export const aiRules: Rule[] = [vg004];
+export const aiRules: Rule[] = [vp004];

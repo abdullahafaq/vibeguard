@@ -1,34 +1,34 @@
 # Rules
 
-Every check vibeguard runs, what it looks for, why you should care and how to fix it.
+Every check vibepatrol runs, what it looks for, why you should care and how to fix it.
 
-Rule ids (`VG001` to `VG014`) are stable. They will not be renamed or reused, so it is safe to put them in scripts and CI config.
+Rule ids (`VP001` to `VP014`) are stable. They will not be renamed or reused, so it is safe to put them in scripts and CI config.
 
 You can also read any of these from your terminal:
 
 ```bash
-npx vibeguard explain VG005
-npx vibeguard rules
+npx vibepatrol explain VP005
+npx vibepatrol rules
 ```
 
 ## Contents
 
 | ID | Severity | Rule |
 |---|---|---|
-| [VG001](#vg001-secret-key-hardcoded-in-code) | critical | Secret key hardcoded in code |
-| [VG002](#vg002-secret-exposed-through-a-public-env-variable) | critical | Secret exposed through a public env variable |
-| [VG003](#vg003-env-file-can-end-up-on-github) | critical | .env file can end up on GitHub |
-| [VG004](#vg004-ai-sdk-called-straight-from-the-browser) | high | AI SDK called straight from the browser |
-| [VG005](#vg005-supabase-table-without-row-level-security) | high | Supabase table without Row Level Security |
-| [VG006](#vg006-supabase-service-role-key-used-in-browser-code) | critical | Supabase service role key used in browser code |
-| [VG007](#vg007-firebase-rules-let-anyone-read-or-write) | critical | Firebase rules let anyone read or write |
-| [VG008](#vg008-cors-open-to-every-website) | medium | CORS open to every website |
-| [VG009](#vg009-sql-built-by-gluing-strings-together) | high | SQL built by gluing strings together |
-| [VG010](#vg010-code-that-runs-or-renders-untrusted-input) | medium | Code that runs or renders untrusted input |
-| [VG011](#vg011-missing-or-thin-gitignore) | low | Missing or thin .gitignore |
-| [VG012](#vg012-weak-or-hardcoded-auth-secret) | high | Weak or hardcoded auth secret |
-| [VG013](#vg013-debug-mode-left-on) | medium | Debug mode left on |
-| [VG014](#vg014-private-key-or-credentials-file-in-the-project) | critical | Private key or credentials file in the project |
+| [VP001](#vp001-secret-key-hardcoded-in-code) | critical | Secret key hardcoded in code |
+| [VP002](#vp002-secret-exposed-through-a-public-env-variable) | critical | Secret exposed through a public env variable |
+| [VP003](#vp003-env-file-can-end-up-on-github) | critical | .env file can end up on GitHub |
+| [VP004](#vp004-ai-sdk-called-straight-from-the-browser) | high | AI SDK called straight from the browser |
+| [VP005](#vp005-supabase-table-without-row-level-security) | high | Supabase table without Row Level Security |
+| [VP006](#vp006-supabase-service-role-key-used-in-browser-code) | critical | Supabase service role key used in browser code |
+| [VP007](#vp007-firebase-rules-let-anyone-read-or-write) | critical | Firebase rules let anyone read or write |
+| [VP008](#vp008-cors-open-to-every-website) | medium | CORS open to every website |
+| [VP009](#vp009-sql-built-by-gluing-strings-together) | high | SQL built by gluing strings together |
+| [VP010](#vp010-code-that-runs-or-renders-untrusted-input) | medium | Code that runs or renders untrusted input |
+| [VP011](#vp011-missing-or-thin-gitignore) | low | Missing or thin .gitignore |
+| [VP012](#vp012-weak-or-hardcoded-auth-secret) | high | Weak or hardcoded auth secret |
+| [VP013](#vp013-debug-mode-left-on) | medium | Debug mode left on |
+| [VP014](#vp014-private-key-or-credentials-file-in-the-project) | critical | Private key or credentials file in the project |
 
 ## Severity levels
 
@@ -39,13 +39,13 @@ npx vibeguard rules
 | medium | Risky, and often fine in development, but should not reach production as it is. |
 | low | Hygiene. Not a hole on its own, but it makes the bad ones more likely. |
 
-By default `vibeguard` exits with code 1 when it finds anything at **high** or above. Change that with `--fail-on`.
+By default `vibepatrol` exits with code 1 when it finds anything at **high** or above. Change that with `--fail-on`.
 
 ## What "client-side" means here
 
 Several rules care about whether a file ends up in the browser. A key in a server file is a problem; the same key in a file the browser downloads is a disaster.
 
-vibeguard can't run your bundler, so it uses a simple, predictable guess. Only JavaScript-family files (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.vue`, `.svelte`, `.astro`, `.html`) can count as client-side. Python, Go, SQL and so on never do. For those files, in this order:
+vibepatrol can't run your bundler, so it uses a simple, predictable guess. Only JavaScript-family files (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.vue`, `.svelte`, `.astro`, `.html`) can count as client-side. Python, Go, SQL and so on never do. For those files, in this order:
 
 1. **Server markers win.** The file is server-side if it sits in a folder called `api/`, `server/` or `functions/` (which covers `supabase/functions/`), is named `*.server.*` or `+server.*`, is a Next.js `route.ts` or `middleware.ts`, is a `*.config.*` file, or starts with `"use server"`.
 2. A file with the `"use client"` directive is client-side.
@@ -62,10 +62,10 @@ There are two ways, and both are deliberate so they show up in code review.
 **Skip a whole rule** for one run:
 
 ```bash
-npx vibeguard --ignore VG008,VG013
+npx vibepatrol --ignore VP008,VP013
 ```
 
-**Skip files or folders** for every run by adding a `.vibeguardignore` file to the root of the project you scan. It uses the common parts of `.gitignore` syntax: `*`, `?`, `**`, a trailing `/` for folders and `!` to re-include.
+**Skip files or folders** for every run by adding a `.vibepatrolignore` file to the root of the project you scan. It uses the common parts of `.gitignore` syntax: `*`, `?`, `**`, a trailing `/` for folders and `!` to re-include.
 
 ```gitignore
 # comments and blank lines are fine
@@ -87,13 +87,13 @@ scripts/seed-*.js
 
 ---
 
-## VG001: Secret key hardcoded in code
+## VP001: Secret key hardcoded in code
 
 **Severity** critical · **Category** secrets
 
 ### What it catches
 
-A real secret key written straight into a source file. vibeguard recognises:
+A real secret key written straight into a source file. vibepatrol recognises:
 
 | Provider | Looks like |
 |---|---|
@@ -106,11 +106,11 @@ A real secret key written straight into a source file. vibeguard recognises:
 | Private keys | a PEM `BEGIN ... PRIVATE KEY` block (RSA, EC, OpenSSH, DSA, encrypted or plain) followed by real key data |
 | Supabase service role key | a JWT whose payload says `"role":"service_role"` |
 
-It reads source and config files in most languages, plus Markdown and `.txt` files (keys get pasted into READMEs too). It skips lockfiles, minified bundles and files with `.example`, `.sample` or `.template` in the name. `.env` files are supposed to hold secrets, so they are handled by [VG002](#vg002-secret-exposed-through-a-public-env-variable) and [VG003](#vg003-env-file-can-end-up-on-github) instead. Obvious placeholders are skipped: values with words like `xxxx`, `your_`, `example`, `replace`, `placeholder` or `dummy` in them, long runs of the same character, or a key that trails off into `...` or `<`.
+It reads source and config files in most languages, plus Markdown and `.txt` files (keys get pasted into READMEs too). It skips lockfiles, minified bundles and files with `.example`, `.sample` or `.template` in the name. `.env` files are supposed to hold secrets, so they are handled by [VP002](#vp002-secret-exposed-through-a-public-env-variable) and [VP003](#vp003-env-file-can-end-up-on-github) instead. Obvious placeholders are skipped: values with words like `xxxx`, `your_`, `example`, `replace`, `placeholder` or `dummy` in them, long runs of the same character, or a key that trails off into `...` or `<`.
 
 If the file is [client-side](#what-client-side-means-here), the message says so: "...in a file the browser loads". That one is the worst case.
 
-vibeguard never prints the full key. Output shows the known prefix and the last four characters, like `sk-ant-••••••••3f2a`.
+vibepatrol never prints the full key. Output shows the known prefix and the last four characters, like `sk-ant-••••••••3f2a`.
 
 ### Why it matters
 
@@ -146,11 +146,11 @@ export async function POST(req: Request) {
 
 ### How to silence
 
-Only for test fixtures or deliberately fake keys: add the file or folder to `.vibeguardignore`, or run with `--ignore VG001`.
+Only for test fixtures or deliberately fake keys: add the file or folder to `.vibepatrolignore`, or run with `--ignore VP001`.
 
 ---
 
-## VG002: Secret exposed through a public env variable
+## VP002: Secret exposed through a public env variable
 
 **Severity** critical · **Category** secrets
 
@@ -208,11 +208,11 @@ const apiKey = process.env.OPENAI_API_KEY;
 
 ### How to silence
 
-If the value really is public (rare with these names), rename the variable so it doesn't look like a secret. Otherwise `--ignore VG002`.
+If the value really is public (rare with these names), rename the variable so it doesn't look like a secret. Otherwise `--ignore VP002`.
 
 ---
 
-## VG003: .env file can end up on GitHub
+## VP003: .env file can end up on GitHub
 
 **Severity** critical (committed) or high (not ignored) · **Category** secrets
 
@@ -226,7 +226,7 @@ Real env files (`.env`, `.env.local`, `.env.production`, `.env.development` and 
 | The file isn't committed yet, but git isn't ignoring it, so the next `git add .` will pick it up | high |
 | No git repo yet: no pattern in `.gitignore` covers it | high |
 
-When a git repo exists, vibeguard asks git itself (`git ls-files` and `git check-ignore`) instead of guessing.
+When a git repo exists, vibepatrol asks git itself (`git ls-files` and `git check-ignore`) instead of guessing.
 
 ### Why it matters
 
@@ -255,11 +255,11 @@ Then **rotate every key that was in it**. Removing the file does not remove it f
 
 ### How to silence
 
-Add the file to `.gitignore` (that's the fix). If it's a deliberately fake file used in tests, add it to `.vibeguardignore`.
+Add the file to `.gitignore` (that's the fix). If it's a deliberately fake file used in tests, add it to `.vibepatrolignore`.
 
 ---
 
-## VG004: AI SDK called straight from the browser
+## VP004: AI SDK called straight from the browser
 
 **Severity** high · **Category** ai
 
@@ -312,17 +312,17 @@ While you're there, add a usage limit or rate limit to that route so one person 
 
 ### How to silence
 
-If the user supplies their own key in the browser (a "bring your own key" app) and you never ship yours, this is expected. Use `--ignore VG004` or add the file to `.vibeguardignore`.
+If the user supplies their own key in the browser (a "bring your own key" app) and you never ship yours, this is expected. Use `--ignore VP004` or add the file to `.vibepatrolignore`.
 
 ---
 
-## VG005: Supabase table without Row Level Security
+## VP005: Supabase table without Row Level Security
 
 **Severity** high · **Category** database
 
 ### What it catches
 
-Tables in the `public` schema that never get Row Level Security (RLS) switched on. vibeguard reads every `.sql` file in the project (including `supabase/migrations/`), collects every `create table` and every `alter table ... enable row level security`, and reports tables that have the first but not the second. A table with no schema prefix counts as `public`. It handles `if not exists`, quoted names, SQL comments and any letter case.
+Tables in the `public` schema that never get Row Level Security (RLS) switched on. vibepatrol reads every `.sql` file in the project (including `supabase/migrations/`), collects every `create table` and every `alter table ... enable row level security`, and reports tables that have the first but not the second. A table with no schema prefix counts as `public`. It handles `if not exists`, quoted names, SQL comments and any letter case.
 
 Tables in other schemas aren't reported, because Supabase only exposes `public` through its API by default.
 
@@ -365,11 +365,11 @@ Docs: [Supabase Row Level Security](https://supabase.com/docs/guides/database/po
 
 ### How to silence
 
-If the table is never reachable through the Supabase API (for example you removed `public` from the exposed schemas), add the migration to `.vibeguardignore` or run with `--ignore VG005`. Tables in other schemas aren't flagged in the first place.
+If the table is never reachable through the Supabase API (for example you removed `public` from the exposed schemas), add the migration to `.vibepatrolignore` or run with `--ignore VP005`. Tables in other schemas aren't flagged in the first place.
 
 ---
 
-## VG006: Supabase service role key used in browser code
+## VP006: Supabase service role key used in browser code
 
 **Severity** critical · **Category** database
 
@@ -408,11 +408,11 @@ const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
 ### How to silence
 
-If the client-side guess is wrong and the file only runs on the server, rename it to `*.server.ts` or move it under `server/`, which also makes the intent clear to the next person. Otherwise `--ignore VG006`.
+If the client-side guess is wrong and the file only runs on the server, rename it to `*.server.ts` or move it under `server/`, which also makes the intent clear to the next person. Otherwise `--ignore VP006`.
 
 ---
 
-## VG007: Firebase rules let anyone read or write
+## VP007: Firebase rules let anyone read or write
 
 **Severity** critical · **Category** database
 
@@ -475,11 +475,11 @@ Docs: [Firebase Security Rules](https://firebase.google.com/docs/rules)
 
 ### How to silence
 
-If some data really is public read-only (like a list of blog posts), scope the open rule to that one path and keep writes locked down. If the rules file is only used by the local emulator, add it to `.vibeguardignore`.
+If some data really is public read-only (like a list of blog posts), scope the open rule to that one path and keep writes locked down. If the rules file is only used by the local emulator, add it to `.vibepatrolignore`.
 
 ---
 
-## VG008: CORS open to every website
+## VP008: CORS open to every website
 
 **Severity** medium (high with credentials) · **Category** web
 
@@ -521,11 +521,11 @@ app.use(
 
 ### How to silence
 
-If it's a public, read-only API with no cookies or auth, `*` is a reasonable choice. Run with `--ignore VG008`, or add that file to `.vibeguardignore`.
+If it's a public, read-only API with no cookies or auth, `*` is a reasonable choice. Run with `--ignore VP008`, or add that file to `.vibepatrolignore`.
 
 ---
 
-## VG009: SQL built by gluing strings together
+## VP009: SQL built by gluing strings together
 
 **Severity** high · **Category** web
 
@@ -574,11 +574,11 @@ cur.execute("SELECT * FROM users WHERE email = %s", (email,))
 
 ### How to silence
 
-If the interpolated value is a constant you control (like a table name from a fixed list), `--ignore VG009` or add the file to `.vibeguardignore`. Better still, keep the allow-list check right next to the query so a reviewer can see it's safe.
+If the interpolated value is a constant you control (like a table name from a fixed list), `--ignore VP009` or add the file to `.vibepatrolignore`. Better still, keep the allow-list check right next to the query so a reviewer can see it's safe.
 
 ---
 
-## VG010: Code that runs or renders untrusted input
+## VP010: Code that runs or renders untrusted input
 
 **Severity** medium · **Category** web
 
@@ -624,11 +624,11 @@ And instead of `eval`, use `JSON.parse` for data, or a lookup table for "run one
 
 ### How to silence
 
-If the value is something you fully control (a constant, or already sanitised a few lines up), `--ignore VG010` or add the file to `.vibeguardignore`.
+If the value is something you fully control (a constant, or already sanitised a few lines up), `--ignore VP010` or add the file to `.vibepatrolignore`.
 
 ---
 
-## VG011: Missing or thin .gitignore
+## VP011: Missing or thin .gitignore
 
 **Severity** low · **Category** repo
 
@@ -660,11 +660,11 @@ GitHub keeps templates for most languages at [github/gitignore](https://github.c
 
 ### How to silence
 
-`--ignore VG011`.
+`--ignore VP011`.
 
 ---
 
-## VG012: Weak or hardcoded auth secret
+## VP012: Weak or hardcoded auth secret
 
 **Severity** high · **Category** secrets
 
@@ -708,11 +708,11 @@ Changing this secret logs everyone out, which is exactly what you want if the ol
 
 ### How to silence
 
-For test files with throwaway secrets, add them to `.vibeguardignore`. Otherwise `--ignore VG012`.
+For test files with throwaway secrets, add them to `.vibepatrolignore`. Otherwise `--ignore VP012`.
 
 ---
 
-## VG013: Debug mode left on
+## VP013: Debug mode left on
 
 **Severity** medium · **Category** web
 
@@ -754,11 +754,11 @@ if __name__ == "__main__":
 
 ### How to silence
 
-If the file is only ever used locally (like `settings_dev.py`), add it to `.vibeguardignore`.
+If the file is only ever used locally (like `settings_dev.py`), add it to `.vibepatrolignore`.
 
 ---
 
-## VG014: Private key or credentials file in the project
+## VP014: Private key or credentials file in the project
 
 **Severity** critical (committed) or high (not ignored) · **Category** secrets
 
@@ -777,7 +777,7 @@ Files that are almost always secret:
 | git isn't ignoring it, so the next `git add .` will pick it up | high |
 | it's gitignored | not reported |
 
-vibeguard never prints what's inside these files. For `.pem`, `.key` and the JSON files it only checks whether the text `PRIVATE KEY` or `"private_key"` appears.
+vibepatrol never prints what's inside these files. For `.pem`, `.key` and the JSON files it only checks whether the text `PRIVATE KEY` or `"private_key"` appears.
 
 ### Why it matters
 
@@ -806,4 +806,4 @@ const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
 ### How to silence
 
-Add the file to `.gitignore` (that's the fix). For a deliberately fake test certificate, add it to `.vibeguardignore`.
+Add the file to `.gitignore` (that's the fix). For a deliberately fake test certificate, add it to `.vibepatrolignore`.

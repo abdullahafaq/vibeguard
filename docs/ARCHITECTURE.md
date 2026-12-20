@@ -1,6 +1,6 @@
 # Architecture
 
-How vibeguard is put together, and how to add a rule. If you've written a little TypeScript, you can follow this.
+How vibepatrol is put together, and how to add a rule. If you've written a little TypeScript, you can follow this.
 
 ## Design goals
 
@@ -16,8 +16,8 @@ How vibeguard is put together, and how to add a rule. If you've written a little
 src/
   cli.ts            Argument parsing, help and version, dispatch to commands, exit codes
   scan.ts           scan(root, options): walks files, runs rules, sorts findings
-  files.ts          The file walker: skipped folders, binary and size limits, .vibeguardignore
-  ignore.ts         A small gitignore-style pattern matcher (used for .vibeguardignore and .gitignore)
+  files.ts          The file walker: skipped folders, binary and size limits, .vibepatrolignore
+  ignore.ts         A small gitignore-style pattern matcher (used for .vibepatrolignore and .gitignore)
   git.ts            isRepo / isTracked / isIgnored via the git CLI, all fail-safe
   mask.ts           maskSecret(): keeps a known prefix and the last 4 characters
   context.ts        isClientSide(): the "does this file reach the browser?" heuristic
@@ -25,12 +25,12 @@ src/
   rules/
     index.ts        ALL_RULES, in id order
     util.ts         Shared helpers: file filters, line numbers, snippets, regex iteration
-    secrets.ts      VG001, VG002, VG003, VG014
-    supabase.ts     VG005, VG006
-    firebase.ts     VG007
-    ai.ts           VG004
-    web.ts          VG008, VG009, VG010, VG012, VG013
-    repo.ts         VG011
+    secrets.ts      VP001, VP002, VP003, VP014
+    supabase.ts     VP005, VP006
+    firebase.ts     VP007
+    ai.ts           VP004
+    web.ts          VP008, VP009, VP010, VP012, VP013
+    repo.ts         VP011
   report/
     text.ts         The coloured terminal report
     json.ts         Stable JSON
@@ -44,7 +44,7 @@ test/
 ## How a scan works
 
 ```text
-  vibeguard ./my-app
+  vibepatrol ./my-app
         │
         ▼
   cli.ts         parse flags, pick the command
@@ -69,9 +69,9 @@ test/
 Step by step:
 
 1. **Parse.** `cli.ts` uses `node:util`'s `parseArgs`. Unknown flags or a bad `--format` exit with code 2 and a helpful message.
-2. **Walk.** `files.ts` lists every file under the root, skipping `node_modules`, `.git`, build output (`dist`, `build`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `.vercel`, `.turbo`), `coverage`, `vendor`, Python virtualenvs and caches, `target`, symlinks, and anything matched by `.vibeguardignore`. It returns two lists:
-   - `allFiles`: everything it saw. Rules that only care about **names** (like VG014's `id_rsa`) use this.
-   - `files`: text files under 1 MB. A file is treated as binary if its first 8 KB contain a NUL byte. Rules that read **contents** use this. vibeguard's own JSON reports are left out too, so scanning a folder that holds an earlier `--format json` report doesn't report everything twice.
+2. **Walk.** `files.ts` lists every file under the root, skipping `node_modules`, `.git`, build output (`dist`, `build`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `.vercel`, `.turbo`), `coverage`, `vendor`, Python virtualenvs and caches, `target`, symlinks, and anything matched by `.vibepatrolignore`. It returns two lists:
+   - `allFiles`: everything it saw. Rules that only care about **names** (like VP014's `id_rsa`) use this.
+   - `files`: text files under 1 MB. A file is treated as binary if its first 8 KB contain a NUL byte. Rules that read **contents** use this. vibepatrol's own JSON reports are left out too, so scanning a folder that holds an earlier `--format json` report doesn't report everything twice.
 3. **Build the context.** `scan.ts` creates a `RuleContext` with the file lists, a cached `readFile`, git helpers, the client-side guesser and a matcher for the root `.gitignore`.
 4. **Run rules.** Every rule in `ALL_RULES` (minus any passed to `--ignore`) gets the same context and returns findings. Rules don't know about each other.
 5. **Sort.** Duplicates are dropped, then findings are ordered by severity, rule id, file and line, so output is the same on every run.
@@ -109,18 +109,18 @@ Say you want to catch login tokens saved in `localStorage`, where any injected s
 
 ### 1. Check it's a good fit
 
-A vibeguard rule should be:
+A vibepatrol rule should be:
 
 - **common**: beginners and AI tools actually do this,
 - **costly**: it leads to a bill, a data leak or an account takeover,
 - **static**: you can spot it by reading files, without running the app,
 - **precise**: it's almost always a real problem when it matches.
 
-If it's borderline, open a [new rule issue](https://github.com/abdullahafaq/vibeguard/issues/new?template=new_rule.yml) first and we'll talk it through.
+If it's borderline, open a [new rule issue](https://github.com/abdullahafaq/vibepatrol/issues/new?template=new_rule.yml) first and we'll talk it through.
 
 ### 2. Pick an id and a module
 
-Ids are sequential and never reused: the next free one is `VG015`. Put the rule in the module that matches its category (`secrets.ts`, `supabase.ts`, `firebase.ts`, `ai.ts`, `web.ts` or `repo.ts`), or a new module if none fit.
+Ids are sequential and never reused: the next free one is `VP015`. Put the rule in the module that matches its category (`secrets.ts`, `supabase.ts`, `firebase.ts`, `ai.ts`, `web.ts` or `repo.ts`), or a new module if none fit.
 
 ### 3. Write the rule
 
@@ -131,8 +131,8 @@ import { codeFiles, findingAt, LineIndex, matchAll } from "./util.js";
 
 const TOKEN_IN_STORAGE = /localStorage\.setItem\(\s*["'](?:token|jwt|access_token|auth_token)["']/g;
 
-const vg015: Rule = {
-  id: "VG015",
+const vp015: Rule = {
+  id: "VP015",
   title: "Login token stored in localStorage",
   severity: "medium",
   category: "web",
@@ -152,7 +152,7 @@ const vg015: Rule = {
       const index = new LineIndex(text);
       for (const match of matchAll(TOKEN_IN_STORAGE, text)) {
         findings.push(
-          findingAt("VG015", "medium", file.relPath, index, match.index, "Login token saved in localStorage"),
+          findingAt("VP015", "medium", file.relPath, index, match.index, "Login token saved in localStorage"),
         );
       }
     }
@@ -161,13 +161,13 @@ const vg015: Rule = {
 };
 
 // at the bottom of the file, add it to the module's list
-export const webRules: Rule[] = [vg008, vg009, vg010, vg012, vg013, vg015];
+export const webRules: Rule[] = [vp008, vp009, vp010, vp012, vp013, vp015];
 ```
 
 Writing tips:
 
 - `why` is 2 to 3 sentences. The first sentence is what the terminal shows, so make it count on its own.
-- `fix` is steps. The first line is what the terminal shows; the rest appears in `vibeguard explain`.
+- `fix` is steps. The first line is what the terminal shows; the rest appears in `vibepatrol explain`.
 - `message` is specific to this finding ("Login token saved in localStorage"), not a repeat of the title.
 - Never put a secret in `message`. Snippets made by `findingAt` are masked for you; if you build your own, run it through `maskSecret` or `redact` from `src/mask.ts`.
 - Prefer a cheap `includes()` check before running a regex over every file.
@@ -184,13 +184,13 @@ Add cases to the rule module's test file (for example `test/web.test.ts`). Cover
 import { describe, expect, it } from "vitest";
 import { findingsFor, makeProject } from "./helpers.js";
 
-describe("VG015", () => {
+describe("VP015", () => {
   it("flags a token saved in localStorage", async () => {
     // "§" is stripped by makeProject(), so this test file doesn't trip the rule itself
     const root = makeProject({
       "src/auth.ts": 'localStorage§.setItem("token", session.access_token);\n',
     });
-    const findings = await findingsFor(root, "VG015");
+    const findings = await findingsFor(root, "VP015");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.line).toBe(1);
   });
@@ -199,7 +199,7 @@ describe("VG015", () => {
     const root = makeProject({
       "src/theme.ts": 'localStorage.setItem("theme", "dark");\n',
     });
-    expect(await findingsFor(root, "VG015")).toHaveLength(0);
+    expect(await findingsFor(root, "VP015")).toHaveLength(0);
   });
 });
 ```

@@ -1,31 +1,31 @@
-# Contributing to vibeguard
+# Contributing to vibepatrol
 
-Thanks for wanting to help. vibeguard exists to make beginners' apps safer, so contributions from beginners are just as welcome as anyone else's. If something here is confusing, that's a bug in this file: open an issue and say so.
+Thanks for wanting to help. vibepatrol exists to make beginners' apps safer, so contributions from beginners are just as welcome as anyone else's. If something here is confusing, that's a bug in this file: open an issue and say so.
 
 ## Ways to help
 
 | You want to... | Do this |
 |---|---|
-| Report something broken | Open a [bug report](https://github.com/abdullahafaq/vibeguard/issues/new?template=bug_report.yml) |
-| Report a finding that's actually fine | Open a [false positive report](https://github.com/abdullahafaq/vibeguard/issues/new?template=false_positive.yml) (these are gold) |
-| Suggest a new check | Open a [new rule idea](https://github.com/abdullahafaq/vibeguard/issues/new?template=new_rule.yml) |
+| Report something broken | Open a [bug report](https://github.com/abdullahafaq/vibepatrol/issues/new?template=bug_report.yml) |
+| Report a finding that's actually fine | Open a [false positive report](https://github.com/abdullahafaq/vibepatrol/issues/new?template=false_positive.yml) (these are gold) |
+| Suggest a new check | Open a [new rule idea](https://github.com/abdullahafaq/vibepatrol/issues/new?template=new_rule.yml) |
 | Fix a typo or improve the docs | Just open a pull request |
 | Write code | Read on |
-| Report a security problem in vibeguard | **Don't open an issue.** See [SECURITY.md](SECURITY.md) |
+| Report a security problem in vibepatrol | **Don't open an issue.** See [SECURITY.md](SECURITY.md) |
 
 ## Set up
 
 You need Node.js 20 or newer and git.
 
 ```bash
-git clone https://github.com/abdullahafaq/vibeguard.git
-cd vibeguard
+git clone https://github.com/abdullahafaq/vibepatrol.git
+cd vibepatrol
 npm install
 npm run build
 node dist/cli.js .
 ```
 
-The last command runs your local build on the vibeguard repo itself.
+The last command runs your local build on the vibepatrol repo itself.
 
 ## Scripts
 
@@ -38,7 +38,7 @@ The last command runs your local build on the vibeguard repo itself.
 | `npm run format` | Fix formatting with Biome |
 | `npm run typecheck` | Type-check everything without building |
 
-Before you open a pull request, make sure these pass. CI runs the same steps on Node 20 and 22, then scans the repo with vibeguard itself:
+Before you open a pull request, make sure these pass. CI runs the same steps on Node 20 and 22, then scans the repo with vibepatrol itself:
 
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
@@ -50,7 +50,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 ## House rules
 
-**No runtime dependencies.** vibeguard runs with `npx` on people's machines and in CI. Every dependency is more to download, more to trust and more to break. Use Node's standard library. Dev dependencies (TypeScript, Vitest, Biome) are fine.
+**No runtime dependencies.** vibepatrol runs with `npx` on people's machines and in CI. Every dependency is more to download, more to trust and more to break. Use Node's standard library. Dev dependencies (TypeScript, Vitest, Biome) are fine.
 
 **No network calls.** Not for updates, not for telemetry, not for anything. "Runs fully offline" is a promise in the README.
 
@@ -64,7 +64,7 @@ import { fakeToken } from "./helpers.js";
 const fakeKey = "sk-" + "ant-" + "api03-" + fakeToken(80);
 ```
 
-The same goes for risky code patterns in test fixtures. `makeProject()` strips every `§`, so write `"dangerously§AllowBrowser: true"` and the test file itself stays clean when vibeguard scans this repo.
+The same goes for risky code patterns in test fixtures. `makeProject()` strips every `§`, so write `"dangerously§AllowBrowser: true"` and the test file itself stays clean when vibepatrol scans this repo.
 
 In docs, show only obviously masked examples like `sk-ant-••••••••3f2a`.
 

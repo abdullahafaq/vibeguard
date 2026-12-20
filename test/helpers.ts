@@ -14,7 +14,7 @@ process.env.GIT_CONFIG_NOSYSTEM = "1";
 /**
  * Fixture text may contain "§" to split a risky pattern, for example "dangerously§AllowBrowser".
  * makeProject() removes every "§" before writing the file. That way the test files themselves
- * don't contain the patterns, and running vibeguard on this repo stays clean.
+ * don't contain the patterns, and running vibepatrol on this repo stays clean.
  */
 const SPLIT_MARK = /§/g;
 
@@ -26,7 +26,7 @@ afterAll(() => {
 
 /** Create a temporary project from a map of relative paths to file contents. Returns its path. */
 export function makeProject(files: Record<string, string | Buffer>): string {
-  const root = mkdtempSync(join(tmpdir(), "vibeguard-test-"));
+  const root = mkdtempSync(join(tmpdir(), "vibepatrol-test-"));
   created.push(root);
   for (const [rel, contents] of Object.entries(files)) {
     const abs = join(root, rel);

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="724" viewBox="0 0 940 724" role="img" aria-labelledby="t d">
-  <title id="t">vibeguard example output</title>
-  <desc id="d">A terminal running npx vibeguard. It reports two critical findings (a hardcoded Anthropic key and an OpenAI key in a VITE_ variable) and one high finding (a Supabase table without Row Level Security), each with why it matters and how to fix it.</desc>
+  <title id="t">vibepatrol example output</title>
+  <desc id="d">A terminal running npx vibepatrol. It reports two critical findings (a hardcoded Anthropic key and an OpenAI key in a VITE_ variable) and one high finding (a Supabase table without Row Level Security), each with why it matters and how to fix it.</desc>
   <rect width="940" height="724" rx="14" fill="#0B1220"/>
   <rect x="0.5" y="0.5" width="939" height="723" rx="13.5" fill="none" stroke="#1F2A44"/>
   <path d="M14 0.5 H926 A13.5 13.5 0 0 1 939.5 14 V40 H0.5 V14 A13.5 13.5 0 0 1 14 0.5 Z" fill="#111A2E"/>
@@ -8,28 +8,28 @@
   <circle cx="22" cy="20" r="6" fill="#FF5F57"/><circle cx="42" cy="20" r="6" fill="#FEBC2E"/><circle cx="62" cy="20" r="6" fill="#28C840"/>
   <text x="470" y="25" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#7C8799">~/projects</text>
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
-    <text x="24" y="74" xml:space="preserve"><tspan fill="#64748B">$ </tspan><tspan fill="#E2E8F0">npx vibeguard ./my-app</tspan></text>
-    <text x="24" y="116" xml:space="preserve"><tspan>  </tspan><tspan fill="#34D399" font-weight="700">vibeguard</tspan><tspan fill="#7C8799"> 0.1.0</tspan><tspan fill="#CBD5E1">  scanning ./my-app</tspan></text>
-    <text x="24" y="158" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF5C5C" font-weight="700">✖ CRITICAL</tspan><tspan fill="#7C8799">  VG001  </tspan><tspan fill="#F8FAFC" font-weight="700">Secret key hardcoded in code</tspan></text>
+    <text x="24" y="74" xml:space="preserve"><tspan fill="#64748B">$ </tspan><tspan fill="#E2E8F0">npx vibepatrol ./my-app</tspan></text>
+    <text x="24" y="116" xml:space="preserve"><tspan>  </tspan><tspan fill="#34D399" font-weight="700">vibepatrol</tspan><tspan fill="#7C8799"> 0.1.0</tspan><tspan fill="#CBD5E1">  scanning ./my-app</tspan></text>
+    <text x="24" y="158" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF5C5C" font-weight="700">✖ CRITICAL</tspan><tspan fill="#7C8799">  VP001  </tspan><tspan fill="#F8FAFC" font-weight="700">Secret key hardcoded in code</tspan></text>
     <text x="24" y="179" xml:space="preserve"><tspan>    </tspan><tspan fill="#67E8F9">src/lib/ai.ts:4</tspan><tspan fill="#CBD5E1">   Anthropic API key in a file the browser loads</tspan></text>
     <text x="24" y="200" xml:space="preserve"><tspan fill="#94A3B8">    &gt; const ANTHROPIC_API_KEY = "sk-ant-••••••••3f2a";</tspan></text>
     <text x="24" y="221" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Why</tspan><tspan fill="#CBD5E1">  Anyone who can see this file can copy the key and use it as you.</tspan></text>
     <text x="24" y="242" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Fix</tspan><tspan fill="#CBD5E1">  Move the call to a server route and read the key from process.env. Then rotate the key.</tspan></text>
-    <text x="24" y="263" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibeguard explain VG001` for the full walkthrough.</tspan></text>
-    <text x="24" y="305" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF5C5C" font-weight="700">✖ CRITICAL</tspan><tspan fill="#7C8799">  VG002  </tspan><tspan fill="#F8FAFC" font-weight="700">Secret exposed through a public env variable</tspan></text>
+    <text x="24" y="263" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibepatrol explain VP001` for the full walkthrough.</tspan></text>
+    <text x="24" y="305" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF5C5C" font-weight="700">✖ CRITICAL</tspan><tspan fill="#7C8799">  VP002  </tspan><tspan fill="#F8FAFC" font-weight="700">Secret exposed through a public env variable</tspan></text>
     <text x="24" y="326" xml:space="preserve"><tspan>    </tspan><tspan fill="#67E8F9">src/lib/summarise.ts:4</tspan><tspan fill="#CBD5E1">   VITE_OPENAI_API_KEY is used here and is shipped to the browser</tspan></text>
     <text x="24" y="347" xml:space="preserve"><tspan fill="#94A3B8">    &gt; headers: { Authorization: `Bearer ${import.meta.env.VITE_OPENAI_API_KEY}` },</tspan></text>
     <text x="24" y="368" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Why</tspan><tspan fill="#CBD5E1">  Prefixes like NEXT_PUBLIC_, VITE_, EXPO_PUBLIC_ and REACT_APP_ mean "copy this value into</tspan></text>
     <text x="24" y="389" xml:space="preserve"><tspan fill="#CBD5E1">         the JavaScript bundle".</tspan></text>
     <text x="24" y="410" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Fix</tspan><tspan fill="#CBD5E1">  Drop the public prefix, use the variable only in server code, and rotate the key.</tspan></text>
-    <text x="24" y="431" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibeguard explain VG002` for the full walkthrough.</tspan></text>
-    <text x="24" y="473" xml:space="preserve"><tspan>  </tspan><tspan fill="#F87171">▲ HIGH    </tspan><tspan fill="#7C8799">  VG005  </tspan><tspan fill="#F8FAFC" font-weight="700">Supabase table without Row Level Security</tspan></text>
+    <text x="24" y="431" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibepatrol explain VP002` for the full walkthrough.</tspan></text>
+    <text x="24" y="473" xml:space="preserve"><tspan>  </tspan><tspan fill="#F87171">▲ HIGH    </tspan><tspan fill="#7C8799">  VP005  </tspan><tspan fill="#F8FAFC" font-weight="700">Supabase table without Row Level Security</tspan></text>
     <text x="24" y="494" xml:space="preserve"><tspan>    </tspan><tspan fill="#67E8F9">supabase/migrations/0001_init.sql:12</tspan><tspan fill="#CBD5E1">   Table "public.notes" is created with Row Level Security off</tspan></text>
     <text x="24" y="515" xml:space="preserve"><tspan fill="#94A3B8">    &gt; create table public.notes (</tspan></text>
     <text x="24" y="536" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Why</tspan><tspan fill="#CBD5E1">  Supabase lets the browser talk to your database directly using the anon key, which is</tspan></text>
     <text x="24" y="557" xml:space="preserve"><tspan fill="#CBD5E1">         public by design.</tspan></text>
     <text x="24" y="578" xml:space="preserve"><tspan>    </tspan><tspan fill="#F8FAFC" font-weight="700">Fix</tspan><tspan fill="#CBD5E1">  Turn on RLS for the table, then add policies that say who can do what.</tspan></text>
-    <text x="24" y="599" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibeguard explain VG005` for the full walkthrough.</tspan></text>
+    <text x="24" y="599" xml:space="preserve"><tspan fill="#94A3B8">         Run `vibepatrol explain VP005` for the full walkthrough.</tspan></text>
     <text x="24" y="641" xml:space="preserve"><tspan fill="#64748B">  ──────────────────────────────────────────</tspan></text>
     <text x="24" y="662" xml:space="preserve"><tspan>  </tspan><tspan fill="#F8FAFC" font-weight="700">2 critical · 1 high · 0 medium · 0 low</tspan><tspan fill="#CBD5E1">   in 141 files (0.02s)</tspan></text>
     <text x="24" y="683" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF6B6B">Not safe to ship yet. Fix the critical ones first.</tspan></text>

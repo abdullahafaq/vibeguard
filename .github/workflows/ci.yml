@@ -45,6 +45,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      # vibeguard scans its own repo. If this fails, we shipped something we tell other people not to.
+      # vibepatrol scans its own repo. If this fails, we shipped something we tell other people not to.
       - name: Dogfood
         run: node dist/cli.js . --fail-on critical

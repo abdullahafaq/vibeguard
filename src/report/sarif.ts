@@ -8,7 +8,7 @@ import { VERSION } from "../version.js";
  */
 
 const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
-const INFORMATION_URI = "https://github.com/abdullahafaq/vibeguard";
+const INFORMATION_URI = "https://github.com/abdullahafaq/vibepatrol";
 
 type SarifLevel = "error" | "warning" | "note";
 
@@ -91,7 +91,7 @@ export function toSarif(result: ScanResult): Record<string, unknown> {
       {
         tool: {
           driver: {
-            name: "vibeguard",
+            name: "vibepatrol",
             version: VERSION,
             semanticVersion: VERSION,
             informationUri: INFORMATION_URI,

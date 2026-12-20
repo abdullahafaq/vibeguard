@@ -1,5 +1,5 @@
 {
-  "name": "vibeguard",
+  "name": "vibepatrol",
   "version": "0.1.0",
   "description": "A safety check for apps you built with AI. Finds the mistakes that leak keys, data and money, and tells you how to fix them in plain English.",
   "keywords": [
@@ -15,19 +15,19 @@
     "cli",
     "sarif"
   ],
-  "homepage": "https://github.com/abdullahafaq/vibeguard#readme",
+  "homepage": "https://github.com/abdullahafaq/vibepatrol#readme",
   "bugs": {
-    "url": "https://github.com/abdullahafaq/vibeguard/issues"
+    "url": "https://github.com/abdullahafaq/vibepatrol/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/abdullahafaq/vibeguard.git"
+    "url": "git+https://github.com/abdullahafaq/vibepatrol.git"
   },
   "license": "MIT",
   "author": "Abdullah Afaq",
   "type": "module",
   "bin": {
-    "vibeguard": "dist/cli.js"
+    "vibepatrol": "dist/cli.js"
   },
   "files": [
     "dist",

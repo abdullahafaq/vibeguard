@@ -18,7 +18,7 @@ function code(text: string): string {
 export function renderMarkdown(result: ScanResult): string {
   const counts = countBySeverity(result.findings);
   const files = `${result.filesScanned} ${result.filesScanned === 1 ? "file" : "files"}`;
-  const out: string[] = ["## vibeguard report", ""];
+  const out: string[] = ["## vibepatrol report", ""];
 
   if (result.findings.length === 0) {
     out.push(`No issues found in ${files}.`, "");
@@ -27,7 +27,7 @@ export function renderMarkdown(result: ScanResult): string {
   }
 
   out.push(`**${formatCounts(counts)}** in ${files}. ${verdict(counts)}`, "");
-  out.push("| Severity | Rule | Where | What vibeguard found |");
+  out.push("| Severity | Rule | Where | What vibepatrol found |");
   out.push("| --- | --- | --- | --- |");
   for (const f of result.findings) {
     const title = getRule(f.ruleId)?.title ?? f.ruleId;
@@ -51,7 +51,7 @@ export function renderMarkdown(result: ScanResult): string {
   }
 
   out.push(
-    `<sub>Run ${code("npx vibeguard explain <RULE_ID>")} for the full walkthrough of any rule.</sub>`,
+    `<sub>Run ${code("npx vibepatrol explain <RULE_ID>")} for the full walkthrough of any rule.</sub>`,
     "",
   );
   return `${out.join("\n")}\n`;

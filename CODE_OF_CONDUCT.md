@@ -1,6 +1,6 @@
 # Code of conduct
 
-vibeguard is built for beginners, so this needs to be a place where beginners feel welcome. Nobody gets mocked for leaking a key, asking a basic question or not knowing what RLS stands for. We were all there once.
+vibepatrol is built for beginners, so this needs to be a place where beginners feel welcome. Nobody gets mocked for leaking a key, asking a basic question or not knowing what RLS stands for. We were all there once.
 
 This project adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) as its code of conduct. By taking part (issues, pull requests, reviews, discussions) you agree to follow it.
 

@@ -6,7 +6,7 @@ import { secretRules } from "./secrets.js";
 import { supabaseRules } from "./supabase.js";
 import { webRules } from "./web.js";
 
-/** Every rule vibeguard ships, sorted by id. Rule ids are stable public API. */
+/** Every rule vibepatrol ships, sorted by id. Rule ids are stable public API. */
 export const ALL_RULES: readonly Rule[] = [
   ...secretRules,
   ...aiRules,

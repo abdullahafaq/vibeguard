@@ -56,7 +56,7 @@ export interface RuleContext {
 }
 
 export interface Rule {
-  /** Stable public id, e.g. "VG001". */
+  /** Stable public id, e.g. "VP001". */
   id: string;
   title: string;
   severity: Severity;
@@ -97,6 +97,6 @@ export interface ScanResult {
 }
 
 export interface ScanOptions {
-  /** Rule ids to skip, e.g. ["VG008"]. */
+  /** Rule ids to skip, e.g. ["VP008"]. */
   ignoreRules?: string[];
 }

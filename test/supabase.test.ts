@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normaliseTableName, stripSqlComments } from "../src/rules/supabase.js";
 import { findingsFor, makeProject } from "./helpers.js";
 
-describe("VG005 Supabase table without Row Level Security", () => {
+describe("VP005 Supabase table without Row Level Security", () => {
   it("flags a public table that never gets RLS, pointing at the create statement", async () => {
     const root = makeProject({
       "supabase/migrations/0001_init.sql": [
@@ -16,7 +16,7 @@ describe("VG005 Supabase table without Row Level Security", () => {
         ");",
       ].join("\n"),
     });
-    const findings = await findingsFor(root, "VG005");
+    const findings = await findingsFor(root, "VP005");
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
       severity: "high",
@@ -33,7 +33,7 @@ describe("VG005 Supabase table without Row Level Security", () => {
       "supabase/migrations/0002.sql":
         'ALTER TABLE public."Todos" ENABLE ROW LEVEL SECURITY;\nalter table if exists only posts enable row level security;\n',
     });
-    expect(await findingsFor(root, "VG005")).toEqual([]);
+    expect(await findingsFor(root, "VP005")).toEqual([]);
   });
 
   it("ignores commented-out statements and tables outside the public schema", async () => {
@@ -45,7 +45,7 @@ describe("VG005 Supabase table without Row Level Security", () => {
         "create temp table scratch (id int);",
       ].join("\n"),
     });
-    expect(await findingsFor(root, "VG005")).toEqual([]);
+    expect(await findingsFor(root, "VP005")).toEqual([]);
   });
 
   it("normalises table names", () => {
@@ -63,13 +63,13 @@ describe("VG005 Supabase table without Row Level Security", () => {
   });
 });
 
-describe("VG006 Supabase service role key used in browser code", () => {
+describe("VP006 Supabase service role key used in browser code", () => {
   it("flags the service role key in a client component", async () => {
     const root = makeProject({
       "components/Admin.tsx":
         "const supabase = createClient(url, process.env.NEXT_PUB§LIC_SUPABASE_SERVICE_ROLE_KEY!);\n",
     });
-    const findings = await findingsFor(root, "VG006");
+    const findings = await findingsFor(root, "VP006");
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ severity: "critical", line: 1 });
     expect(findings[0]?.message).toContain("browser");
@@ -82,6 +82,6 @@ describe("VG006 Supabase service role key used in browser code", () => {
       "supabase/functions/cleanup/index.ts": 'const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");\n',
       "lib/admin.server.ts": "const key = process.env.SUPABASE_SERVICE_ROLE_KEY;\n",
     });
-    expect(await findingsFor(root, "VG006")).toEqual([]);
+    expect(await findingsFor(root, "VP006")).toEqual([]);
   });
 });

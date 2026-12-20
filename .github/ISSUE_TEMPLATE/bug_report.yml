@@ -1,12 +1,12 @@
 name: Bug report
-description: vibeguard crashed, printed something wrong or didn't behave as documented.
+description: vibepatrol crashed, printed something wrong or didn't behave as documented.
 title: "bug: "
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time. If vibeguard flagged something that is actually fine, use the **False positive** form instead.
+        Thanks for taking the time. If vibepatrol flagged something that is actually fine, use the **False positive** form instead.
 
         **Never paste a real key, token or `.env` file here.** Replace secrets with something like `sk-ant-••••3f2a`.
   - type: textarea
@@ -14,7 +14,7 @@ body:
     attributes:
       label: What happened?
       description: What did you run, what did you expect, and what did you get?
-      placeholder: I ran `npx vibeguard ./my-app` and it exited with code 2 and this error...
+      placeholder: I ran `npx vibepatrol ./my-app` and it exited with code 2 and this error...
     validations:
       required: true
   - type: textarea
@@ -24,7 +24,7 @@ body:
       description: The smallest set of files and commands that shows the problem.
       placeholder: |
         1. Create `src/index.ts` containing ...
-        2. Run `npx vibeguard`
+        2. Run `npx vibepatrol`
         3. See ...
     validations:
       required: true
@@ -37,8 +37,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: vibeguard version
-      description: Output of `npx vibeguard --version`
+      label: vibepatrol version
+      description: Output of `npx vibepatrol --version`
       placeholder: 0.1.0
     validations:
       required: true

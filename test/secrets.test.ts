@@ -19,12 +19,12 @@ function jwt(payload: Record<string, unknown>): string {
   return `${enc({ alg: "HS256", typ: "JWT" })}.${enc(payload)}.${fakeToken(43, 29)}`;
 }
 
-describe("VG001 secret key hardcoded in code", () => {
+describe("VP001 secret key hardcoded in code", () => {
   it("finds an Anthropic key and never prints it in full", async () => {
     const root = makeProject({
       "src/lib/ai.ts": `const client = new Anthropic({ apiKey: "${anthropicKey}" });\n`,
     });
-    const [finding, ...rest] = await findingsFor(root, "VG001");
+    const [finding, ...rest] = await findingsFor(root, "VP001");
     expect(rest).toHaveLength(0);
     expect(finding?.severity).toBe("critical");
     expect(finding?.file).toBe("src/lib/ai.ts");
@@ -48,7 +48,7 @@ describe("VG001 secret key hardcoded in code", () => {
     const root = makeProject({
       "components/Chat.tsx": `"use client";\nconst key = "${openaiKey}";\n`,
     });
-    const findings = await findingsFor(root, "VG001");
+    const findings = await findingsFor(root, "VP001");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.message).toBe("OpenAI API key in a file the browser loads");
     expect(findings[0]?.line).toBe(2);
@@ -63,7 +63,7 @@ describe("VG001 secret key hardcoded in code", () => {
         `const slack = "${slackToken}";`,
       ].join("\n"),
     });
-    const messages = (await findingsFor(root, "VG001")).map((f) => f.message);
+    const messages = (await findingsFor(root, "VP001")).map((f) => f.message);
     expect(messages).toEqual([
       "Stripe secret key hardcoded in this file",
       "AWS access key hardcoded in this file",
@@ -78,7 +78,7 @@ describe("VG001 secret key hardcoded in code", () => {
       "scripts/deploy.py": `KEY = """${pemHeader("RSA ")}\n${pemBody}\n${pemFooter("RSA ")}"""\n`,
       "lib/admin.ts": `export const key = "${serviceRole}";\n`,
     });
-    const findings = await findingsFor(root, "VG001");
+    const findings = await findingsFor(root, "VP001");
     expect(findings.map((f) => f.message).sort()).toEqual([
       "Private key hardcoded in this file",
       "Supabase service_role key hardcoded in this file",
@@ -98,7 +98,7 @@ describe("VG001 secret key hardcoded in code", () => {
         `const f = "${"sk-"}skeleton-loader-component-wrapper";`,
       ].join("\n"),
     });
-    expect(await findingsFor(root, "VG001")).toEqual([]);
+    expect(await findingsFor(root, "VP001")).toEqual([]);
   });
 
   it("does not flag the Supabase anon JWT, env files, example files or a key header in docs", async () => {
@@ -109,12 +109,12 @@ describe("VG001 secret key hardcoded in code", () => {
       "config.example.js": `module.exports = { key: "${openaiKey}" };\n`,
       "docs/keys.md": `Your key file starts with ${pemHeader("")} and ends with the matching footer.\n`,
     });
-    expect(await findingsFor(root, "VG001")).toEqual([]);
+    expect(await findingsFor(root, "VP001")).toEqual([]);
   });
 
   it("reports one finding per key per line", async () => {
     const root = makeProject({ "a.js": `const k = ["${anthropicKey}", "${anthropicKey}"];\n` });
-    expect(await findingsFor(root, "VG001")).toHaveLength(1);
+    expect(await findingsFor(root, "VP001")).toHaveLength(1);
   });
 });
 
@@ -135,10 +135,10 @@ describe("placeholder and JWT helpers", () => {
   });
 });
 
-describe("VG002 secret exposed through a public env variable", () => {
+describe("VP002 secret exposed through a public env variable", () => {
   it("flags a secret with a public prefix in a .env file and masks the value", async () => {
     const root = makeProject({ ".env.local": `NEXT_PUB§LIC_OPENAI_API_KEY=${openaiKey}\n` });
-    const findings = await findingsFor(root, "VG002");
+    const findings = await findingsFor(root, "VP002");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("critical");
     expect(findings[0]?.line).toBe(1);
@@ -153,7 +153,7 @@ describe("VG002 secret exposed through a public env variable", () => {
       "app/db.ts": "const url = process.env.NEXT_PUB§LIC_DATABASE_URL;\n",
       "App.js": "const role = process.env.REACT_§APP_SUPABASE_SERVICE_ROLE_KEY;\n",
     });
-    const files = (await findingsFor(root, "VG002")).map((f) => f.file).sort();
+    const files = (await findingsFor(root, "VP002")).map((f) => f.file).sort();
     expect(files).toEqual(["App.js", "app/db.ts", "src/pay.ts"]);
   });
 
@@ -170,7 +170,7 @@ describe("VG002 secret exposed through a public env variable", () => {
       "src/client.ts":
         "createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);\n",
     });
-    expect(await findingsFor(root, "VG002")).toEqual([]);
+    expect(await findingsFor(root, "VP002")).toEqual([]);
   });
 
   it("isSecretName decides by the part after the prefix", () => {
@@ -184,11 +184,11 @@ describe("VG002 secret exposed through a public env variable", () => {
   });
 });
 
-describe("VG003 .env file can end up on GitHub", () => {
+describe("VP003 .env file can end up on GitHub", () => {
   it.skipIf(!hasGit)("is critical when git tracks the .env file", async () => {
     const root = makeProject({ ".env": "API_KEY=abc\n", ".gitignore": "node_modules\n" });
     gitInit(root, [".env"]);
-    const findings = await findingsFor(root, "VG003");
+    const findings = await findingsFor(root, "VP003");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("critical");
     expect(findings[0]?.message).toContain("is committed to git");
@@ -197,7 +197,7 @@ describe("VG003 .env file can end up on GitHub", () => {
   it.skipIf(!hasGit)("is high when git would pick the file up", async () => {
     const root = makeProject({ ".env.local": "API_KEY=abc\n", ".gitignore": "node_modules\n" });
     gitInit(root);
-    const findings = await findingsFor(root, "VG003");
+    const findings = await findingsFor(root, "VP003");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("high");
     expect(findings[0]?.message).toContain("is not in .gitignore");
@@ -210,21 +210,21 @@ describe("VG003 .env file can end up on GitHub", () => {
       ".gitignore": ".env*\n!.env.example\n",
     });
     gitInit(root, [".gitignore", ".env.example"]);
-    expect(await findingsFor(root, "VG003")).toEqual([]);
+    expect(await findingsFor(root, "VP003")).toEqual([]);
   });
 
   it("falls back to reading .gitignore when there is no git repo", async () => {
     const open = makeProject({ ".env.production": "API_KEY=abc\n" });
-    const openFindings = await findingsFor(open, "VG003");
+    const openFindings = await findingsFor(open, "VP003");
     expect(openFindings).toHaveLength(1);
     expect(openFindings[0]?.severity).toBe("high");
 
     const covered = makeProject({ ".env.production": "API_KEY=abc\n", ".gitignore": ".env.*\n" });
-    expect(await findingsFor(covered, "VG003")).toEqual([]);
+    expect(await findingsFor(covered, "VP003")).toEqual([]);
   });
 });
 
-describe("VG014 private key or credentials file in the project", () => {
+describe("VP014 private key or credentials file in the project", () => {
   it("flags SSH keys, PEM private keys, certificate bundles and service accounts", async () => {
     const root = makeProject({
       id_rsa: `${pemHeader("OPENSSH ")}\n${pemBody}\n`,
@@ -233,7 +233,7 @@ describe("VG014 private key or credentials file in the project", () => {
       "service-account.json": `{ "type": "service_account", "private_key": "redacted" }\n`,
       "my-app-firebase-adminsdk-abc12.json": `{ "private_key": "redacted" }\n`,
     });
-    const findings = await findingsFor(root, "VG014");
+    const findings = await findingsFor(root, "VP014");
     expect(findings.map((f) => f.file).sort()).toEqual([
       "certs/bundle.p12",
       "certs/server.key",
@@ -252,13 +252,13 @@ describe("VG014 private key or credentials file in the project", () => {
       "secrets/id_ed25519": `${pemHeader("OPENSSH ")}\n${pemBody}\n`,
       ".gitignore": "secrets/\n",
     });
-    expect(await findingsFor(root, "VG014")).toEqual([]);
+    expect(await findingsFor(root, "VP014")).toEqual([]);
   });
 
   it.skipIf(!hasGit)("is critical when the key file is committed", async () => {
     const root = makeProject({ "deploy.pem": `${pemHeader("RSA ")}\n${pemBody}\n` });
     gitInit(root, ["deploy.pem"]);
-    const findings = await findingsFor(root, "VG014");
+    const findings = await findingsFor(root, "VP014");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.severity).toBe("critical");
     expect(findings[0]?.message).toContain("committed to git");

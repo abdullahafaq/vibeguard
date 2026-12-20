@@ -92,7 +92,7 @@ function parse(text: string): CompiledPattern[] {
 }
 
 /**
- * Build a matcher from the contents of a `.gitignore` or `.vibeguardignore` file.
+ * Build a matcher from the contents of a `.gitignore` or `.vibepatrolignore` file.
  * The matcher takes a project-relative posix path and whether it is a folder.
  */
 export function createIgnoreMatcher(text: string): IgnoreMatcher {

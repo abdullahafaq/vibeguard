@@ -15,7 +15,7 @@ import {
 } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
-// VG001: secret key hardcoded in code
+// VP001: secret key hardcoded in code
 // ---------------------------------------------------------------------------------------------
 
 interface SecretPattern {
@@ -74,8 +74,8 @@ function where(ctx: RuleContext, relPath: string): string {
   return ctx.isClientSide(relPath) ? "in a file the browser loads" : "hardcoded in this file";
 }
 
-const vg001: Rule = {
-  id: "VG001",
+const vp001: Rule = {
+  id: "VP001",
   title: "Secret key hardcoded in code",
   severity: "critical",
   category: "secrets",
@@ -95,7 +95,7 @@ const vg001: Rule = {
     "     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });",
     "4. Have the browser call your route, and return only the answer, never the key.",
     "5. If the key was ever committed or pushed, follow the leaked-key guide:",
-    "     https://github.com/abdullahafaq/vibeguard/blob/main/docs/I-LEAKED-A-KEY.md",
+    "     https://github.com/abdullahafaq/vibepatrol/blob/main/docs/I-LEAKED-A-KEY.md",
   ].join("\n"),
   docs: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
   check(ctx) {
@@ -115,7 +115,7 @@ const vg001: Rule = {
         const lineText = index.lineText(line);
         const snippet = makeSnippet(secret ? maskIn(lineText, secret) : lineText, column);
         findings.push({
-          ruleId: "VG001",
+          ruleId: "VP001",
           severity: "critical",
           file: rel,
           line,
@@ -148,7 +148,7 @@ const vg001: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG002: secret exposed through a public env variable
+// VP002: secret exposed through a public env variable
 // ---------------------------------------------------------------------------------------------
 
 const PUBLIC_PREFIX =
@@ -180,8 +180,8 @@ export function isSecretName(rest: string): boolean {
   return false;
 }
 
-const vg002: Rule = {
-  id: "VG002",
+const vp002: Rule = {
+  id: "VP002",
   title: "Secret exposed through a public env variable",
   severity: "critical",
   category: "secrets",
@@ -200,7 +200,7 @@ const vg002: Rule = {
     "4. Rotate the key. It has already been shipped to anyone who loaded your site.",
     "",
     "Keys that are designed to be public, like Supabase's anon key or Stripe's publishable key, are fine",
-    "with a public prefix. vibeguard does not flag those.",
+    "with a public prefix. vibepatrol does not flag those.",
   ].join("\n"),
   docs: "https://nextjs.org/docs/app/guides/environment-variables#bundling-environment-variables-for-the-browser",
   check(ctx) {
@@ -225,7 +225,7 @@ const vg002: Rule = {
           ? `${name} is set here and will be shipped to the browser`
           : `${name} is used here and is shipped to the browser`;
         const snippet = env ? makeSnippet(maskEnvLine(index.lineText(line))) : undefined;
-        findings.push(findingAt("VG002", "critical", rel, index, match.index, message, snippet));
+        findings.push(findingAt("VP002", "critical", rel, index, match.index, message, snippet));
       }
     }
     return findings;
@@ -233,11 +233,11 @@ const vg002: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG003: .env file can end up on GitHub
+// VP003: .env file can end up on GitHub
 // ---------------------------------------------------------------------------------------------
 
-const vg003: Rule = {
-  id: "VG003",
+const vp003: Rule = {
+  id: "VP003",
   title: ".env file can end up on GitHub",
   severity: "critical",
   category: "secrets",
@@ -258,7 +258,7 @@ const vg003: Rule = {
     "3. Commit that change.",
     "4. If the repo was ever pushed, treat every key in the file as leaked and rotate it. The",
     "   leaked-key guide walks you through it:",
-    "     https://github.com/abdullahafaq/vibeguard/blob/main/docs/I-LEAKED-A-KEY.md",
+    "     https://github.com/abdullahafaq/vibepatrol/blob/main/docs/I-LEAKED-A-KEY.md",
     "5. Keep a .env.example with the variable names and empty values, so others know what to set.",
   ].join("\n"),
   docs: "https://docs.github.com/en/get-started/git-basics/ignoring-files",
@@ -270,7 +270,7 @@ const vg003: Rule = {
       const exposure = exposureOf(ctx, rel, "high");
       if (!exposure) continue;
       findings.push({
-        ruleId: "VG003",
+        ruleId: "VP003",
         severity: exposure.severity,
         file: rel,
         message: exposure.committed
@@ -283,7 +283,7 @@ const vg003: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG014: private key or credentials file in the project
+// VP014: private key or credentials file in the project
 // ---------------------------------------------------------------------------------------------
 
 const SSH_KEY_NAMES = new Set(["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
@@ -318,8 +318,8 @@ function credentialKind(ctx: RuleContext, relPath: string, size: number): string
   return null;
 }
 
-const vg014: Rule = {
-  id: "VG014",
+const vp014: Rule = {
+  id: "VP014",
   title: "Private key or credentials file in the project",
   severity: "critical",
   category: "secrets",
@@ -350,7 +350,7 @@ const vg014: Rule = {
       const exposure = exposureOf(ctx, file.relPath, "high");
       if (!exposure) continue;
       findings.push({
-        ruleId: "VG014",
+        ruleId: "VP014",
         severity: exposure.severity,
         file: file.relPath,
         message: exposure.committed
@@ -362,4 +362,4 @@ const vg014: Rule = {
   },
 };
 
-export const secretRules: Rule[] = [vg001, vg002, vg003, vg014];
+export const secretRules: Rule[] = [vp001, vp002, vp003, vp014];

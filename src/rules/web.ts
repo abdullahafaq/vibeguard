@@ -31,7 +31,7 @@ export function isStringLiteral(expr: string): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------
-// VG008: CORS open to every website
+// VP008: CORS open to every website
 // ---------------------------------------------------------------------------------------------
 
 const CORS_PATTERNS: { regex: RegExp; message: string }[] = [
@@ -69,8 +69,8 @@ const CORS_PATTERNS: { regex: RegExp; message: string }[] = [
 const CREDENTIALS =
   /credentials\s*:\s*true|Access-Control-Allow-Credentials['"]?\s*[:,]\s*['"]?true|allow_credentials\s*=\s*True|supports_credentials\s*=\s*True/i;
 
-const vg008: Rule = {
-  id: "VG008",
+const vp008: Rule = {
+  id: "VP008",
   title: "CORS open to every website",
   severity: "medium",
   category: "web",
@@ -87,7 +87,7 @@ const vg008: Rule = {
     "2. Next.js or plain headers: set Access-Control-Allow-Origin to your own domain, not to a wildcard.",
     '3. FastAPI: allow_origins=["https://my-app.com"].',
     "4. If the API is truly public and uses no cookies or auth headers, a wildcard can be fine. Then add",
-    "   this path to .vibeguardignore or run with --ignore VG008.",
+    "   this path to .vibepatrolignore or run with --ignore VP008.",
   ].join("\n"),
   docs: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS",
   check(ctx) {
@@ -98,7 +98,7 @@ const vg008: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG008", file.relPath, index, findings);
+      const add = collector("VP008", file.relPath, index, findings);
       const withCredentials = CREDENTIALS.test(text);
       for (const { regex, message } of CORS_PATTERNS) {
         for (const match of matchAll(regex, text)) {
@@ -115,7 +115,7 @@ const vg008: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG009: SQL built by gluing strings together
+// VP009: SQL built by gluing strings together
 // ---------------------------------------------------------------------------------------------
 
 /** Something that really looks like SQL, not just a sentence starting with "Delete". */
@@ -131,8 +131,8 @@ const CONCAT = /(["'])((?:select|insert|update|delete)\b(?:(?!\1)[^\\\n]|\\.)*)\
 const PY_FSTRING = /\bexecute(?:many)?\s*\(\s*f(["']{1,3})([\s\S]*?)\1/g;
 const PY_FORMAT = /\bexecute(?:many)?\s*\(\s*(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*(?:%|\.format\s*\()/g;
 
-const vg009: Rule = {
-  id: "VG009",
+const vp009: Rule = {
+  id: "VP009",
   title: "SQL built by gluing strings together",
   severity: "high",
   category: "web",
@@ -160,7 +160,7 @@ const vg009: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG009", file.relPath, index, findings);
+      const add = collector("VP009", file.relPath, index, findings);
 
       for (const match of matchAll(CALL_WITH_TEMPLATE, text)) {
         const body = match[1] ?? "";
@@ -192,7 +192,7 @@ const vg009: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG010: code that runs or renders untrusted input
+// VP010: code that runs or renders untrusted input
 // ---------------------------------------------------------------------------------------------
 
 const EVAL_CALL = /(?<![.\w$])eval\s*\(/g;
@@ -202,8 +202,8 @@ const INNER_HTML = /\.(innerHTML|outerHTML)\s*=(?!=)\s*([^;\n]*)/g;
 const V_HTML = /\bv-html\s*=\s*["']([^"']*)["']/g;
 const SANITISED = /sanitize|sanitise|purify|escape/i;
 
-const vg010: Rule = {
-  id: "VG010",
+const vp010: Rule = {
+  id: "VP010",
   title: "Code that runs or renders untrusted input",
   severity: "medium",
   category: "web",
@@ -230,7 +230,7 @@ const vg010: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG010", file.relPath, index, findings);
+      const add = collector("VP010", file.relPath, index, findings);
 
       for (const match of matchAll(EVAL_CALL, text)) {
         const args = callArgs(text, match.index + match[0].length - 1);
@@ -263,7 +263,7 @@ const vg010: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG012: weak or hardcoded auth secret
+// VP012: weak or hardcoded auth secret
 // ---------------------------------------------------------------------------------------------
 
 const WEAK_SECRETS = new Set([
@@ -295,8 +295,8 @@ export function isWeakSecret(value: string): boolean {
   return value.length < 16 || WEAK_SECRETS.has(value.toLowerCase());
 }
 
-const vg012: Rule = {
-  id: "VG012",
+const vp012: Rule = {
+  id: "VP012",
   title: "Weak or hardcoded auth secret",
   severity: "high",
   category: "secrets",
@@ -321,7 +321,7 @@ const vg012: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG012", file.relPath, index, findings);
+      const add = collector("VP012", file.relPath, index, findings);
       const snippetWithout = (offset: number, secret: string): string => {
         const { line, column } = index.position(offset);
         return makeSnippet(maskIn(index.lineText(line), secret), column);
@@ -361,7 +361,7 @@ const vg012: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG012", file.relPath, index, findings);
+      const add = collector("VP012", file.relPath, index, findings);
       for (const match of matchAll(ENV_AUTH_SECRET, text)) {
         const name = match[1] ?? "";
         const value = (match[2] ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
@@ -377,7 +377,7 @@ const vg012: Rule = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// VG013: debug mode left on
+// VP013: debug mode left on
 // ---------------------------------------------------------------------------------------------
 
 const DJANGO_DEBUG = /^DEBUG\s*=\s*True\b/gm;
@@ -385,8 +385,8 @@ const FLASK_DEBUG_RUN = /\.run\s*\([^)]*\bdebug\s*=\s*True/g;
 const FLASK_DEBUG_ENV = /^\s*(?:export\s+)?FLASK_DEBUG\s*=\s*["']?(?:1|true)["']?\s*$/gim;
 const EXPRESS_DEV = /\bapp\.set\(\s*["']env["']\s*,\s*["']development["']\s*\)/g;
 
-const vg013: Rule = {
-  id: "VG013",
+const vp013: Rule = {
+  id: "VP013",
   title: "Debug mode left on",
   severity: "medium",
   category: "web",
@@ -414,7 +414,7 @@ const vg013: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG013", file.relPath, index, findings);
+      const add = collector("VP013", file.relPath, index, findings);
 
       if (ext === ".py") {
         if (/^settings.*\.py$/.test(name) || file.relPath.split("/").includes("settings")) {
@@ -437,7 +437,7 @@ const vg013: Rule = {
       const text = ctx.readFile(file.relPath);
       if (!text) continue;
       const index = new LineIndex(text);
-      const add = collector("VG013", file.relPath, index, findings);
+      const add = collector("VP013", file.relPath, index, findings);
       for (const match of matchAll(FLASK_DEBUG_ENV, text)) {
         add(match.index, "medium", "FLASK_DEBUG is on in your production env file");
       }
@@ -446,4 +446,4 @@ const vg013: Rule = {
   },
 };
 
-export const webRules: Rule[] = [vg008, vg009, vg010, vg012, vg013];
+export const webRules: Rule[] = [vp008, vp009, vp010, vp012, vp013];

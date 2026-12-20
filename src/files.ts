@@ -30,7 +30,7 @@ export const MAX_FILE_BYTES = 1024 * 1024;
 const BINARY_SNIFF_BYTES = 8 * 1024;
 
 /** Name of the project-level ignore file. */
-export const IGNORE_FILE = ".vibeguardignore";
+export const IGNORE_FILE = ".vibepatrolignore";
 
 export interface WalkResult {
   /** Text files under 1 MB. Rules read these. */
@@ -54,11 +54,11 @@ export function isBinaryFile(path: string): boolean {
   }
 }
 
-/** Start of every JSON report vibeguard writes (see src/report/json.ts). */
-const OWN_REPORT_HEAD = '{\n  "tool": "vibeguard"';
+/** Start of every JSON report vibepatrol writes (see src/report/json.ts). */
+const OWN_REPORT_HEAD = '{\n  "tool": "vibepatrol"';
 
 /**
- * True for a JSON report written by vibeguard itself, for example by `--format json -o report.json`.
+ * True for a JSON report written by vibepatrol itself, for example by `--format json -o report.json`.
  * Reports quote the names of the problems they found, so scanning one would report them twice.
  */
 export function isOwnReport(path: string): boolean {
@@ -77,7 +77,7 @@ export function isOwnReport(path: string): boolean {
   }
 }
 
-/** Load `.vibeguardignore` from the project root, if there is one. */
+/** Load `.vibepatrolignore` from the project root, if there is one. */
 export function loadIgnoreFile(root: string): IgnoreMatcher | null {
   const path = join(root, IGNORE_FILE);
   if (!existsSync(path)) return null;
@@ -92,7 +92,7 @@ export function loadIgnoreFile(root: string): IgnoreMatcher | null {
  * Walk a project folder and return the files worth scanning.
  *
  * Skips the folders in SKIPPED_DIRS, symlinks (to avoid loops), anything matched by
- * `.vibeguardignore`, vibeguard's own JSON reports, and (for content checks) binary files and
+ * `.vibepatrolignore`, vibepatrol's own JSON reports, and (for content checks) binary files and
  * files over 1 MB.
  * Results are sorted so output is the same on every run.
  */

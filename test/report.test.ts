@@ -16,7 +16,7 @@ const result: ScanResult = {
   durationMs: 210,
   findings: [
     {
-      ruleId: "VG001",
+      ruleId: "VP001",
       severity: "critical",
       file: "src/lib/ai.ts",
       line: 4,
@@ -25,7 +25,7 @@ const result: ScanResult = {
       snippet: 'const client = new Anthropic({ apiKey: "sk-ant-••••••••3f2a" })',
     },
     {
-      ruleId: "VG005",
+      ruleId: "VP005",
       severity: "high",
       file: "supabase/migrations/0001_init.sql",
       line: 12,
@@ -34,7 +34,7 @@ const result: ScanResult = {
       snippet: "create table public.notes (",
     },
     {
-      ruleId: "VG003",
+      ruleId: "VP003",
       severity: "high",
       file: ".env | odd name",
       message: ".env is not in .gitignore",
@@ -49,16 +49,16 @@ describe("text report", () => {
 
   it("matches the documented layout", () => {
     const lines = text.split("\n");
-    expect(lines[1]).toBe(`  vibeguard ${VERSION}  scanning ./my-app`);
-    expect(text).toContain("  ✖ CRITICAL  VG001  Secret key hardcoded in code\n");
+    expect(lines[1]).toBe(`  vibepatrol ${VERSION}  scanning ./my-app`);
+    expect(text).toContain("  ✖ CRITICAL  VP001  Secret key hardcoded in code\n");
     expect(text).toContain("    src/lib/ai.ts:4   Anthropic API key in a file the browser loads\n");
     expect(text).toContain('    > const client = new Anthropic({ apiKey: "sk-ant-••••••••3f2a" })\n');
     expect(text).toContain("    Why  Anyone who can see this file can copy the key and use it as you.\n");
     expect(text).toContain(
       "    Fix  Move the call to a server route and read the key from process.env. Then rotate the key.\n",
     );
-    expect(text).toContain("         Run `vibeguard explain VG001` for the full walkthrough.\n");
-    expect(text).toContain("  ▲ HIGH      VG005  Supabase table without Row Level Security\n");
+    expect(text).toContain("         Run `vibepatrol explain VP001` for the full walkthrough.\n");
+    expect(text).toContain("  ▲ HIGH      VP005  Supabase table without Row Level Security\n");
     expect(text).toContain(`  ${"─".repeat(42)}\n`);
     expect(text).toContain("  1 critical · 2 high · 0 medium · 0 low   in 143 files (0.21s)\n");
     expect(text).toContain("  Not safe to ship yet. Fix the critical ones first.\n");
@@ -105,7 +105,7 @@ describe("json report", () => {
     ]);
     expect(json.summary).toEqual({ critical: 1, high: 2, medium: 0, low: 0, total: 3 });
     expect(json.findings[0]).toEqual({
-      ruleId: "VG001",
+      ruleId: "VP001",
       severity: "critical",
       title: "Secret key hardcoded in code",
       file: "src/lib/ai.ts",
@@ -142,7 +142,7 @@ describe("sarif report", () => {
     expect(sarif.$schema).toContain("sarif-2.1.0");
     expect(sarif.runs).toHaveLength(1);
     const driver = sarif.runs[0]?.tool.driver;
-    expect(driver?.name).toBe("vibeguard");
+    expect(driver?.name).toBe("vibepatrol");
     expect(driver?.version).toBe(VERSION);
     expect(driver?.rules).toHaveLength(ALL_RULES.length);
     for (const rule of driver?.rules ?? []) {
@@ -157,7 +157,7 @@ describe("sarif report", () => {
 
   it("maps findings to results with levels and locations", () => {
     const [first, second, third] = sarif.runs[0]?.results ?? [];
-    expect(first).toMatchObject({ ruleId: "VG001", ruleIndex: 0, level: "error" });
+    expect(first).toMatchObject({ ruleId: "VP001", ruleIndex: 0, level: "error" });
     expect(first?.locations[0]?.physicalLocation.artifactLocation.uri).toBe("src/lib/ai.ts");
     expect(first?.locations[0]?.physicalLocation.region).toEqual({ startLine: 4, startColumn: 41 });
     expect(second?.ruleIndex).toBe(4);
@@ -169,13 +169,13 @@ describe("sarif report", () => {
 describe("markdown report", () => {
   it("renders a summary, a table and how-to-fix sections", () => {
     const md = renderMarkdown(result);
-    expect(md).toContain("## vibeguard report");
+    expect(md).toContain("## vibepatrol report");
     expect(md).toContain("**1 critical · 2 high · 0 medium · 0 low** in 143 files.");
-    expect(md).toContain("| Severity | Rule | Where | What vibeguard found |");
-    expect(md).toContain("| CRITICAL | VG001 Secret key hardcoded in code | `src/lib/ai.ts:4` |");
+    expect(md).toContain("| Severity | Rule | Where | What vibepatrol found |");
+    expect(md).toContain("| CRITICAL | VP001 Secret key hardcoded in code | `src/lib/ai.ts:4` |");
     expect(md).toContain("`.env \\| odd name`");
     expect(md).toContain(
-      "<summary><strong>VG005</strong> Supabase table without Row Level Security</summary>",
+      "<summary><strong>VP005</strong> Supabase table without Row Level Security</summary>",
     );
   });
 

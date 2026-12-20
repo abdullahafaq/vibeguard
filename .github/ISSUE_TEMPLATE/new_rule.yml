@@ -1,12 +1,12 @@
 name: New rule idea
-description: Suggest a mistake vibeguard should catch.
+description: Suggest a mistake vibepatrol should catch.
 title: "rule: "
 labels: [new-rule]
 body:
   - type: markdown
     attributes:
       value: |
-        vibeguard aims for a small number of checks that are almost always right. The best ideas are mistakes beginners and AI tools make often, that cost real money or data, and that can be spotted without running the app.
+        vibepatrol aims for a small number of checks that are almost always right. The best ideas are mistakes beginners and AI tools make often, that cost real money or data, and that can be spotted without running the app.
   - type: textarea
     id: mistake
     attributes:

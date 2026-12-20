@@ -1,4 +1,4 @@
-name: vibeguard
+name: vibepatrol
 description: A safety check for apps you built with AI. Finds leaked keys, open databases and other costly mistakes.
 author: Abdullah Afaq
 
@@ -16,7 +16,7 @@ inputs:
     required: false
     default: high
   sarif:
-    description: Write vibeguard.sarif and upload it to GitHub code scanning (true or false).
+    description: Write vibepatrol.sarif and upload it to GitHub code scanning (true or false).
     required: false
     default: "true"
 
@@ -29,18 +29,18 @@ runs:
       if: ${{ inputs.sarif == 'true' }}
       shell: bash
       env:
-        VG_PATH: ${{ inputs.path }}
+        VP_PATH: ${{ inputs.path }}
       run: |
-        npx --yes vibeguard@latest "$VG_PATH" --format sarif --output vibeguard.sarif --fail-on none --no-color
+        npx --yes vibepatrol@latest "$VP_PATH" --format sarif --output vibepatrol.sarif --fail-on none --no-color
 
         # Paths in the report are relative to the scanned folder. When that folder isn't the repo
         # root, prefix them so GitHub links each alert to the right file.
         node -e '
           const fs = require("node:fs");
-          const dir = process.env.VG_PATH.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+          const dir = process.env.VP_PATH.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
           if (!dir || dir === ".") process.exit(0);
           const prefix = dir.split("/").map(encodeURIComponent).join("/") + "/";
-          const sarif = JSON.parse(fs.readFileSync("vibeguard.sarif", "utf8"));
+          const sarif = JSON.parse(fs.readFileSync("vibepatrol.sarif", "utf8"));
           for (const run of sarif.runs ?? []) {
             for (const result of run.results ?? []) {
               for (const location of result.locations ?? []) {
@@ -49,7 +49,7 @@ runs:
               }
             }
           }
-          fs.writeFileSync("vibeguard.sarif", JSON.stringify(sarif, null, 2));
+          fs.writeFileSync("vibepatrol.sarif", JSON.stringify(sarif, null, 2));
         '
 
     # Private repos without GitHub Code Security, and pull requests from forks, can't upload.
@@ -59,12 +59,12 @@ runs:
       continue-on-error: true
       uses: github/codeql-action/upload-sarif@v3
       with:
-        sarif_file: vibeguard.sarif
-        category: vibeguard
+        sarif_file: vibepatrol.sarif
+        category: vibepatrol
 
     - name: Scan
       shell: bash
       env:
-        VG_PATH: ${{ inputs.path }}
-        VG_FAIL_ON: ${{ inputs.fail-on }}
-      run: npx --yes vibeguard@latest "$VG_PATH" --fail-on "$VG_FAIL_ON" --no-color
+        VP_PATH: ${{ inputs.path }}
+        VP_FAIL_ON: ${{ inputs.fail-on }}
+      run: npx --yes vibepatrol@latest "$VP_PATH" --fail-on "$VP_FAIL_ON" --no-color

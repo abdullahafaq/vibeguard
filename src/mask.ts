@@ -1,5 +1,5 @@
 /**
- * Masking: vibeguard never prints a full secret. We keep a well-known prefix (so you can tell
+ * Masking: vibepatrol never prints a full secret. We keep a well-known prefix (so you can tell
  * which service the key belongs to) and the last 4 characters (so you can match it to the key
  * in your dashboard). Everything in between becomes dots.
  */

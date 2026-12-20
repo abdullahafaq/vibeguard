@@ -38,9 +38,9 @@ describe("walk", () => {
     expect(allFiles.map((f) => f.relPath)).toEqual(["big.json", "logo.png", "small.ts"]);
   });
 
-  it("skips vibeguard's own JSON reports so a second scan doesn't report them again", () => {
+  it("skips vibepatrol's own JSON reports so a second scan doesn't report them again", () => {
     const root = makeProject({
-      "report.json": '{\n  "tool": "vibeguard",\n  "findings": []\n}\n',
+      "report.json": '{\n  "tool": "vibepatrol",\n  "findings": []\n}\n',
       "data.json": '{\n  "tool": "something-else"\n}\n',
     });
     expect(walk(root).files.map((f) => f.relPath)).toEqual(["data.json"]);
@@ -53,10 +53,10 @@ describe("walk", () => {
   });
 });
 
-describe(".vibeguardignore", () => {
+describe(".vibepatrolignore", () => {
   it("skips matching files and folders", () => {
     const root = makeProject({
-      ".vibeguardignore": "# test fixtures\nfixtures/\n*.generated.ts\n/docs/examples/**\n",
+      ".vibepatrolignore": "# test fixtures\nfixtures/\n*.generated.ts\n/docs/examples/**\n",
       "fixtures/keys.ts": "x",
       "src/fixtures/more.ts": "x",
       "src/api.generated.ts": "x",
@@ -65,7 +65,7 @@ describe(".vibeguardignore", () => {
       "src/app.ts": "x",
     });
     expect(walk(root).files.map((f) => f.relPath)).toEqual([
-      ".vibeguardignore",
+      ".vibepatrolignore",
       "docs/guide.md",
       "src/app.ts",
     ]);
@@ -73,11 +73,11 @@ describe(".vibeguardignore", () => {
 
   it("silences findings from ignored paths", async () => {
     const root = makeProject({
-      ".vibeguardignore": "legacy/\n",
+      ".vibepatrolignore": "legacy/\n",
       "legacy/server.js": "app.use(cors§());\n",
       "server.js": "app.use(cors§());\n",
     });
-    const findings = await findingsFor(root, "VG008");
+    const findings = await findingsFor(root, "VP008");
     expect(findings.map((f) => f.file)).toEqual(["server.js"]);
   });
 });

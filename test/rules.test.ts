@@ -5,9 +5,9 @@ import { SEVERITIES } from "../src/types.js";
 import { makeProject } from "./helpers.js";
 
 describe("rule catalogue", () => {
-  it("has exactly VG001 to VG014, in order", () => {
+  it("has exactly VP001 to VP014, in order", () => {
     expect(ALL_RULES.map((r) => r.id)).toEqual(
-      Array.from({ length: 14 }, (_, i) => `VG${String(i + 1).padStart(3, "0")}`),
+      Array.from({ length: 14 }, (_, i) => `VP${String(i + 1).padStart(3, "0")}`),
     );
   });
 
@@ -28,8 +28,8 @@ describe("rule catalogue", () => {
   });
 
   it("getRule is case-insensitive", () => {
-    expect(getRule("vg001")?.id).toBe("VG001");
-    expect(getRule("VG999")).toBeUndefined();
+    expect(getRule("vp001")?.id).toBe("VP001");
+    expect(getRule("VP999")).toBeUndefined();
   });
 });
 
@@ -41,14 +41,14 @@ describe("scan", () => {
       "server.js": "app.use(cors§());\n",
     });
     const result = await scan(root);
-    expect(result.findings.map((f) => f.ruleId)).toEqual(["VG005", "VG008", "VG011"]);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(["VP005", "VP008", "VP011"]);
     expect(result.filesScanned).toBe(3);
     expect(result.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it("skips ignored rules", async () => {
     const root = makeProject({ "a.sql": "create table notes (id int);\n" });
-    const result = await scan(root, { ignoreRules: ["vg005"] });
+    const result = await scan(root, { ignoreRules: ["vp005"] });
     expect(result.findings).toEqual([]);
   });
 });

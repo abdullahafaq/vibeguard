@@ -102,7 +102,7 @@ export function renderText(result: ScanResult, options: TextReportOptions): stri
 
   if (!quiet) {
     out.push("");
-    out.push(`  ${c.bold("vibeguard")} ${c.dim(VERSION)}  scanning ${options.displayPath ?? result.root}`);
+    out.push(`  ${c.bold("vibepatrol")} ${c.dim(VERSION)}  scanning ${options.displayPath ?? result.root}`);
     out.push("");
   }
 
@@ -139,7 +139,7 @@ export function renderText(result: ScanResult, options: TextReportOptions): stri
       const fix = wrap(firstLine(rule.fix), width, 9);
       out.push(`    ${c.bold("Fix")}  ${fix[0] ?? ""}`);
       for (const line of fix.slice(1)) out.push(`         ${line}`);
-      out.push(c.dim(`         Run \`vibeguard explain ${rule.id}\` for the full walkthrough.`));
+      out.push(c.dim(`         Run \`vibepatrol explain ${rule.id}\` for the full walkthrough.`));
     }
     out.push("");
   }

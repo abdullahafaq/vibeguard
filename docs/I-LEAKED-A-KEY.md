@@ -13,7 +13,7 @@ Breathe. This happens to a lot of people, including experienced engineers. What 
 4. **Check usage and billing** for the last few days. Look for spikes, regions you don't use or models you never call.
 5. **Set a spending limit or alert** if the provider supports one, so a future leak hurts less.
 
-Then, when the fire is out, [clean up your git history](#cleaning-git-history) and run `npx vibeguard` again.
+Then, when the fire is out, [clean up your git history](#cleaning-git-history) and run `npx vibepatrol` again.
 
 ## Where to rotate
 
@@ -28,7 +28,7 @@ Then, when the fire is out, [clean up your git history](#cleaning-git-history) a
 | Firebase / Google Cloud | [Google Cloud → IAM → Service accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) | For a leaked admin SDK or service account JSON, open the service account, go to Keys, delete the leaked key and create a new one. |
 
 > [!NOTE]
-> A Firebase **web** API key (the one starting `AIza` in your Firebase config) is not a secret. It's designed to be public. What protects your data is your Security Rules, see [VG007](RULES.md#vg007-firebase-rules-let-anyone-read-or-write). It's still worth [restricting the key](https://cloud.google.com/docs/authentication/api-keys#adding-api-restrictions) to your domains.
+> A Firebase **web** API key (the one starting `AIza` in your Firebase config) is not a secret. It's designed to be public. What protects your data is your Security Rules, see [VP007](RULES.md#vp007-firebase-rules-let-anyone-read-or-write). It's still worth [restricting the key](https://cloud.google.com/docs/authentication/api-keys#adding-api-restrictions) to your domains.
 
 Not on the list? Search for "&lt;provider&gt; rotate API key". Every serious provider has a way to do it.
 
@@ -82,8 +82,8 @@ Think of it like a house key. If you dropped your key in the street, carefully w
 
 ## Stop it happening again
 
-- Run `npx vibeguard` before you push, or add it to CI with the [GitHub Action](CI.md).
-- Keep secrets in env variables, without a public prefix like `NEXT_PUBLIC_` or `VITE_`. See [VG002](RULES.md#vg002-secret-exposed-through-a-public-env-variable).
-- Make sure `.env*` is in `.gitignore`. See [VG003](RULES.md#vg003-env-file-can-end-up-on-github).
+- Run `npx vibepatrol` before you push, or add it to CI with the [GitHub Action](CI.md).
+- Keep secrets in env variables, without a public prefix like `NEXT_PUBLIC_` or `VITE_`. See [VP002](RULES.md#vp002-secret-exposed-through-a-public-env-variable).
+- Make sure `.env*` is in `.gitignore`. See [VP003](RULES.md#vp003-env-file-can-end-up-on-github).
 - Turn on [GitHub secret scanning and push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) for your repos. It blocks many known key formats at push time.
 - Set spending limits at every provider that offers them.

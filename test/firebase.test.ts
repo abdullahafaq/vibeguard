@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findingsFor, makeProject } from "./helpers.js";
 
-describe("VG007 Firebase rules let anyone read or write", () => {
+describe("VP007 Firebase rules let anyone read or write", () => {
   it("flags Firestore rules that allow everything", async () => {
     const root = makeProject({
       "firestore.rules": [
@@ -15,7 +15,7 @@ describe("VG007 Firebase rules let anyone read or write", () => {
         "}",
       ].join("\n"),
     });
-    const findings = await findingsFor(root, "VG007");
+    const findings = await findingsFor(root, "VP007");
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
       severity: "critical",
@@ -31,7 +31,7 @@ describe("VG007 Firebase rules let anyone read or write", () => {
         "match /{document=**} {\n  allow read, write: if request.time < timestamp.date(2025, 1, 1);\n}\n",
       "database.rules.json": '{\n  "rules": {\n    ".read": true,\n    ".write": "true"\n  }\n}\n',
     });
-    const messages = (await findingsFor(root, "VG007")).map((f) => `${f.file}: ${f.message}`);
+    const messages = (await findingsFor(root, "VP007")).map((f) => `${f.file}: ${f.message}`);
     expect(messages).toEqual([
       "database.rules.json: Realtime Database rules let anyone read this data",
       "database.rules.json: Realtime Database rules let anyone write this data",
@@ -50,6 +50,6 @@ describe("VG007 Firebase rules let anyone read or write", () => {
       ].join("\n"),
       "database.rules.json": '{ "rules": { ".read": "auth != null", ".write": false } }\n',
     });
-    expect(await findingsFor(root, "VG007")).toEqual([]);
+    expect(await findingsFor(root, "VP007")).toEqual([]);
   });
 });

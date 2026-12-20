@@ -1,6 +1,6 @@
 name: False positive
-description: vibeguard flagged something that is actually safe.
-title: "false positive: VG0"
+description: vibepatrol flagged something that is actually safe.
+title: "false positive: VP0"
 labels: [false-positive]
 body:
   - type: markdown
@@ -13,8 +13,8 @@ body:
     id: rule
     attributes:
       label: Rule ID
-      description: The `VG0xx` id from the output.
-      placeholder: VG008
+      description: The `VP0xx` id from the output.
+      placeholder: VP008
     validations:
       required: true
   - type: textarea
@@ -38,7 +38,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: vibeguard version
+      label: vibepatrol version
       placeholder: 0.1.0
     validations:
       required: true

@@ -16,7 +16,7 @@ export interface JsonFinding {
 }
 
 export interface JsonReport {
-  tool: "vibeguard";
+  tool: "vibepatrol";
   version: string;
   root: string;
   filesScanned: number;
@@ -29,7 +29,7 @@ export interface JsonReport {
 export function toJsonReport(result: ScanResult): JsonReport {
   const counts = countBySeverity(result.findings);
   return {
-    tool: "vibeguard",
+    tool: "vibepatrol",
     version: VERSION,
     root: result.root,
     filesScanned: result.filesScanned,

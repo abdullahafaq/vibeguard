@@ -47,7 +47,7 @@ const CODE_EXTS = new Set([
   ".sql",
 ]);
 
-/** Prose files. Only the secret rule (VG001) reads these; pattern rules skip them to avoid flagging docs. */
+/** Prose files. Only the secret rule (VP001) reads these; pattern rules skip them to avoid flagging docs. */
 const TEXT_EXTS = new Set([".md", ".mdx", ".txt"]);
 
 /** Generated files that are noisy and never hand-written. */

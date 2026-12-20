@@ -8,8 +8,8 @@ coverage/
 *.tgz
 
 # Reports from local runs
-vibeguard.sarif
-vibeguard-report.*
+vibepatrol.sarif
+vibepatrol-report.*
 
 # Environment files (keep the example)
 .env
