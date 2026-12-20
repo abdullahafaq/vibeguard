@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { renderJson } from "./report/json.js";
 import { renderMarkdown } from "./report/markdown.js";
 import { renderSarif } from "./report/sarif.js";
-import { hasAtOrAbove } from "./report/summary.js";
+import { hasAtOrAbove, skippedFiles } from "./report/summary.js";
 import { createPalette, type Palette, renderText, severityBadge, wrap } from "./report/text.js";
 import { ALL_RULES, getRule } from "./rules/index.js";
 import { scan } from "./scan.js";
@@ -50,8 +50,11 @@ Usage
 Options
   -f, --format <format>      text, json, sarif or markdown (default: text)
   -o, --output <file>        Write the report to a file instead of the terminal
+      --force                Let --output overwrite a file that already exists
       --fail-on <severity>   Exit with code 1 if anything is at or above this severity:
                              critical, high, medium, low or none (default: high)
+      --fail-on-skipped      Exit with code 1 if any file could not be fully checked
+                             (too large, unreadable or an unsupported text encoding)
       --ignore <ids>         Skip rules, comma separated, e.g. --ignore VP008,VP011
       --no-color             Turn off colours (NO_COLOR=1 works too)
   -q, --quiet                Only print findings and the summary line
@@ -60,7 +63,7 @@ Options
 
 Exit codes
   0  No findings at or above --fail-on
-  1  Found something at or above --fail-on
+  1  Found something at or above --fail-on, or --fail-on-skipped and a file was skipped
   2  Usage error or something went wrong
 
 Examples
@@ -78,6 +81,8 @@ interface ParsedArgs {
   format: Format;
   output?: string;
   failOn: FailOn;
+  failOnSkipped: boolean;
+  force: boolean;
   ignore: string[];
   color: boolean;
   quiet: boolean;
@@ -97,6 +102,8 @@ function parse(argv: string[]): ParsedArgs {
         format: { type: "string", short: "f" },
         output: { type: "string", short: "o" },
         "fail-on": { type: "string" },
+        "fail-on-skipped": { type: "boolean" },
+        force: { type: "boolean" },
         ignore: { type: "string" },
         "no-color": { type: "boolean" },
         quiet: { type: "boolean", short: "q" },
@@ -145,6 +152,8 @@ function parse(argv: string[]): ParsedArgs {
     format: format as Format,
     output: values.output as string | undefined,
     failOn: failOn as FailOn,
+    failOnSkipped: Boolean(values["fail-on-skipped"]),
+    force: Boolean(values.force),
     ignore,
     color: !values["no-color"],
     quiet: Boolean(values.quiet),
@@ -177,6 +186,13 @@ async function runScan(args: ParsedArgs, io: Io): Promise<number> {
     );
   }
 
+  const outPath = args.output ? resolve(io.cwd, args.output) : undefined;
+  if (args.output && outPath && existsSync(outPath) && !args.force) {
+    throw new UsageError(
+      `"${args.output}" already exists, so I didn't overwrite it. Pick another file name, or add --force to replace it.`,
+    );
+  }
+
   const result = await scan(root, { ignoreRules: args.ignore });
   const toFile = Boolean(args.output);
   let report: string;
@@ -199,8 +215,7 @@ async function runScan(args: ParsedArgs, io: Io): Promise<number> {
       });
   }
 
-  if (args.output) {
-    const outPath = resolve(io.cwd, args.output);
+  if (args.output && outPath) {
     mkdirSync(dirname(outPath), { recursive: true });
     writeFileSync(outPath, report);
     if (!args.quiet) {
@@ -213,6 +228,14 @@ async function runScan(args: ParsedArgs, io: Io): Promise<number> {
     io.stdout(report);
   }
 
+  const skipped = skippedFiles(result);
+  if (skipped.length > 0 && args.format !== "text") {
+    // Structured formats carry the list, but a person watching CI should still see the warning.
+    io.stderr(
+      `vibepatrol: warning: ${skipped.length} ${skipped.length === 1 ? "file was" : "files were"} not fully checked, so this scan is incomplete.\n`,
+    );
+  }
+  if (args.failOnSkipped && skipped.length > 0) return EXIT_FINDINGS;
   if (args.failOn === "none") return EXIT_OK;
   return hasAtOrAbove(result.findings, args.failOn) ? EXIT_FINDINGS : EXIT_OK;
 }
@@ -284,8 +307,8 @@ jobs:
     name: Security check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: abdullahafaq/vibepatrol@v0
+      - uses: actions/checkout@v7
+      - uses: abdullahafaq/vibepatrol@v${VERSION}
         with:
           path: .
           fail-on: high
@@ -311,11 +334,15 @@ function runInit(args: ParsedArgs, io: Io, c: Palette): number {
     );
     out.push(c.dim("    critical findings. On public repos, results also show up in the Security tab."));
   }
+  const huskyHook = join(root, ".husky", "pre-commit");
   out.push(
     "",
     `  ${c.bold("Optional: check before every commit")}`,
-    "  With husky:",
-    `    ${c.cyan('echo "npx --yes vibepatrol . --fail-on high --quiet" > .husky/pre-commit')}`,
+    existsSync(huskyHook)
+      ? "  With husky (you already have .husky/pre-commit, so add this line to the end of it):"
+      : "  With husky (this creates .husky/pre-commit if it doesn't exist yet):",
+    `    ${c.cyan('echo "npx --yes vibepatrol . --fail-on high --quiet" >> .husky/pre-commit')}`,
+    c.dim("    It adds to the file and never replaces it. Open .husky/pre-commit afterwards to check it."),
     "  Without husky, put this in .git/hooks/pre-commit and run chmod +x on it:",
     `    ${c.cyan("#!/bin/sh")}`,
     `    ${c.cyan("npx --yes vibepatrol . --fail-on high --quiet")}`,

@@ -47,8 +47,15 @@ const CODE_EXTS = new Set([
   ".sql",
 ]);
 
-/** Prose files. Only the secret rule (VP001) reads these; pattern rules skip them to avoid flagging docs. */
-const TEXT_EXTS = new Set([".md", ".mdx", ".txt"]);
+/** Prose and notebook files. Only the secret rules read these; pattern rules skip them to avoid flagging docs. */
+const TEXT_EXTS = new Set([".md", ".mdx", ".txt", ".ipynb"]);
+
+/** Extra config-like extensions that secret rules read, on top of CODE_EXTS. */
+const SECRET_ONLY_EXTS = new Set([".env", ".gradle", ".plist", ".mk", ".dockerfile", ".npmrc", ".tpl"]);
+
+/** Names (before any extension) of well-known build and deploy files that have no useful extension. */
+const BUILD_FILE_NAMES =
+  /^(?:dockerfile|containerfile|makefile|procfile|jenkinsfile|vagrantfile|gemfile|rakefile)(?:\.|$)/i;
 
 /** Generated files that are noisy and never hand-written. */
 const GENERATED_NAMES = new Set([
@@ -65,7 +72,8 @@ const GENERATED_NAMES = new Set([
 
 /** True for `.env`, `.env.local`, `.env.production` and friends, including example files. */
 export function isEnvFile(relPath: string): boolean {
-  return /^\.env(?:\..+)?$/.test(basename(relPath));
+  const name = basename(relPath);
+  return /^\.env(?:\..+)?$/.test(name) || /^[^/]+\.env$/.test(name);
 }
 
 /** True for files meant to be copied and filled in, like `.env.example` or `config.sample.json`. */
@@ -85,10 +93,182 @@ export function isCodeFile(relPath: string): boolean {
   return CODE_EXTS.has(extname(name));
 }
 
-/** Code files plus prose (Markdown and .txt). Used by the secret rule. */
+/**
+ * Files the secret rules read: code and config, prose, notebooks, and any file without an
+ * extension (Dockerfile, Makefile, Procfile, .envrc and so on). Lockfiles and minified bundles
+ * are left out. Binary files never get this far, because the walker already filtered them.
+ */
 export function isSecretScannable(relPath: string): boolean {
-  if (isCodeFile(relPath)) return true;
-  return TEXT_EXTS.has(extname(relPath).toLowerCase());
+  const name = basename(relPath).toLowerCase();
+  if (GENERATED_NAMES.has(name) || isMinified(relPath)) return false;
+  if (/^\.env(?:\..+)?$/.test(name)) return false;
+  const ext = extname(name);
+  if (CODE_EXTS.has(ext) || TEXT_EXTS.has(ext) || SECRET_ONLY_EXTS.has(ext)) return true;
+  if (BUILD_FILE_NAMES.test(name)) return true;
+  return ext === "";
+}
+
+/** Files that the secret rules read: normal text files plus the 1 MB to 20 MB ones. */
+export function secretFiles(ctx: RuleContext): SourceFile[] {
+  return [...ctx.files, ...ctx.largeFiles].filter((f) => isSecretScannable(f.relPath));
+}
+
+/** How secret-looking a string is: Shannon entropy in bits per character. */
+export function shannonEntropy(text: string): number {
+  if (!text) return 0;
+  const counts = new Map<string, number>();
+  for (const ch of text) counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  let bits = 0;
+  const total = [...text].length;
+  for (const n of counts.values()) {
+    const p = n / total;
+    bits -= p * Math.log2(p);
+  }
+  return bits;
+}
+
+/** True for a run of 4 or more consecutive letters or digits ("abcd", "1234", "4321"). */
+function hasSequence(text: string): boolean {
+  const lower = text.toLowerCase();
+  let run = 1;
+  let dir = 0;
+  for (let i = 1; i < lower.length; i++) {
+    const diff = lower.charCodeAt(i) - lower.charCodeAt(i - 1);
+    const alnum = /[a-z0-9]/.test(lower[i] as string) && /[a-z0-9]/.test(lower[i - 1] as string);
+    if (alnum && (diff === 1 || diff === -1) && (dir === 0 || dir === diff)) {
+      dir = diff;
+      run++;
+      if (run >= 4) return true;
+    } else {
+      run = 1;
+      dir = 0;
+    }
+  }
+  return false;
+}
+
+/**
+ * Does a value look like a real, live key rather than a made-up example? It needs enough
+ * length and entropy, no repeated chunks and no "abcd" or "1234" style runs.
+ */
+export function looksLikeLiveKey(body: string): boolean {
+  if (body.length < 16) return false;
+  if (/(.{2,8})\1{2,}/.test(body)) return false;
+  if (hasSequence(body)) return false;
+  const bits = shannonEntropy(body);
+  return body.length >= 32 ? bits >= 3.8 : bits >= 3.3;
+}
+
+/**
+ * Files that document or demonstrate, rather than run: README and Markdown, docs/, examples/,
+ * fixtures, tests and `*.example.*` files. A finding in one of these is real but rarely urgent.
+ */
+export function isDocLikePath(relPath: string): boolean {
+  const lower = relPath.toLowerCase();
+  const name = basename(lower);
+  if (/^readme/.test(name) || /\.mdx?$/.test(name)) return true;
+  if (/\.(?:test|spec)\.[a-z0-9]+$/.test(name)) return true;
+  if (/(?:^|\.)(?:example|examples|sample|samples|template|tmpl)(?:\.|$)/.test(name)) return true;
+  const dirs = lower.split("/").slice(0, -1);
+  return dirs.some((dir) =>
+    [
+      "docs",
+      "doc",
+      "documentation",
+      "examples",
+      "example",
+      "samples",
+      "sample",
+      "fixtures",
+      "fixture",
+      "__fixtures__",
+      "test",
+      "tests",
+      "__tests__",
+      "spec",
+      "specs",
+      "__mocks__",
+      "e2e",
+      "demo",
+      "demos",
+    ].includes(dir),
+  );
+}
+
+/**
+ * Lower a critical or high finding to medium when it sits in documentation, an example or a test,
+ * unless `live` says the value looks like a real key. The message says so.
+ */
+export function adjustForDocs(
+  relPath: string,
+  severity: Severity,
+  message: string,
+  live = false,
+): { severity: Severity; message: string } {
+  if (live || !isDocLikePath(relPath)) return { severity, message };
+  if (severity !== "critical" && severity !== "high") return { severity, message };
+  return { severity: "medium", message: `${message} (in documentation or examples)` };
+}
+
+export type CommentStyle = "c" | "sql";
+
+/**
+ * Replace comments with spaces, keeping every other character in place so offsets and line
+ * numbers stay valid. Strings are left alone, so a `//` inside "https://x" is not a comment.
+ * "c" covers `//` and `/* *\/` (JavaScript, TypeScript, Firebase rules); "sql" covers `--` and `/* *\/`.
+ */
+export function blankComments(text: string, style: CommentStyle): string {
+  const parts: string[] = [];
+  let copied = 0;
+  const blank = (from: number, to: number): void => {
+    parts.push(text.slice(copied, from), text.slice(from, to).replace(/[^\n\r]/g, " "));
+    copied = to;
+  };
+  const n = text.length;
+  let i = 0;
+  while (i < n) {
+    const ch = text[i] as string;
+    const next = text[i + 1];
+    if (ch === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const to = end === -1 ? n : end + 2;
+      blank(i, to);
+      i = to;
+    } else if (
+      (style === "c" && ch === "/" && next === "/") ||
+      (style === "sql" && ch === "-" && next === "-")
+    ) {
+      let to = text.indexOf("\n", i);
+      if (to === -1) to = n;
+      blank(i, to);
+      i = to;
+    } else if (ch === "'" || ch === '"' || ch === "`") {
+      i++;
+      while (i < n) {
+        const c = text[i] as string;
+        if (style === "c" && c === "\\") {
+          i += 2;
+          continue;
+        }
+        if (c === ch) {
+          if (style === "sql" && text[i + 1] === ch) {
+            i += 2;
+            continue;
+          }
+          i++;
+          break;
+        }
+        // Plain JavaScript strings end at the line break. Template literals and SQL strings may span lines.
+        if (c === "\n" && style === "c" && ch !== "`") break;
+        i++;
+      }
+    } else {
+      i++;
+    }
+  }
+  if (copied === 0) return text;
+  parts.push(text.slice(copied));
+  return parts.join("");
 }
 
 export function codeFiles(ctx: RuleContext): SourceFile[] {
@@ -249,4 +429,26 @@ export function callArgs(text: string, openParen: number, limit = 2000): CallArg
     }
   }
   return null;
+}
+
+const JS_FAMILY = new Set([
+  ".js",
+  ".jsx",
+  ".ts",
+  ".tsx",
+  ".mjs",
+  ".cjs",
+  ".mts",
+  ".cts",
+  ".vue",
+  ".svelte",
+  ".astro",
+]);
+
+/**
+ * File text with comments blanked out for JavaScript-family files, so commented-out code is not
+ * reported. Other files come back unchanged. Offsets and line numbers never move.
+ */
+export function withoutJsComments(relPath: string, text: string): string {
+  return JS_FAMILY.has(extname(relPath).toLowerCase()) ? blankComments(text, "c") : text;
 }

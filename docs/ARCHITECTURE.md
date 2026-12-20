@@ -4,6 +4,7 @@ How vibepatrol is put together, and how to add a rule. If you've written a littl
 
 ## Design goals
 
+- **Never a false all-clear.** If a file could not be read, the report says so in every format.
 - **Beginner-first output.** Every finding says what, why and how to fix, in plain English.
 - **High signal.** A few checks that are almost always right beat hundreds that cry wolf.
 - **Never print a secret.** Anything shown to the user goes through masking first.
@@ -25,8 +26,8 @@ src/
   rules/
     index.ts        ALL_RULES, in id order
     util.ts         Shared helpers: file filters, line numbers, snippets, regex iteration
-    secrets.ts      VP001, VP002, VP003, VP014
-    supabase.ts     VP005, VP006
+    secrets.ts      VP001, VP002, VP003, VP014, VP015, VP016
+    supabase.ts     VP005, VP006, VP017, VP018
     firebase.ts     VP007
     ai.ts           VP004
     web.ts          VP008, VP009, VP010, VP012, VP013
@@ -36,6 +37,7 @@ src/
     json.ts         Stable JSON
     sarif.ts        SARIF 2.1.0 for GitHub code scanning
     markdown.ts     For PR comments and CI job summaries
+    summary.ts      Shared counts, verdicts and skipped-file helpers used by every reporter
 test/
   helpers.ts        makeProject(), gitInit(), fakeToken() and findingsFor() for building throwaway projects
   *.test.ts         One test file per rule module, plus the CLI, walker, masking and reports
@@ -120,7 +122,7 @@ If it's borderline, open a [new rule issue](https://github.com/abdullahafaq/vibe
 
 ### 2. Pick an id and a module
 
-Ids are sequential and never reused: the next free one is `VP015`. Put the rule in the module that matches its category (`secrets.ts`, `supabase.ts`, `firebase.ts`, `ai.ts`, `web.ts` or `repo.ts`), or a new module if none fit.
+Ids are sequential and never reused: the next free one is `VP019`. Put the rule in the module that matches its category (`secrets.ts`, `supabase.ts`, `firebase.ts`, `ai.ts`, `web.ts` or `repo.ts`), or a new module if none fit.
 
 ### 3. Write the rule
 
@@ -131,8 +133,8 @@ import { codeFiles, findingAt, LineIndex, matchAll } from "./util.js";
 
 const TOKEN_IN_STORAGE = /localStorage\.setItem\(\s*["'](?:token|jwt|access_token|auth_token)["']/g;
 
-const vp015: Rule = {
-  id: "VP015",
+const vp019: Rule = {
+  id: "VP019",
   title: "Login token stored in localStorage",
   severity: "medium",
   category: "web",
@@ -152,7 +154,7 @@ const vp015: Rule = {
       const index = new LineIndex(text);
       for (const match of matchAll(TOKEN_IN_STORAGE, text)) {
         findings.push(
-          findingAt("VP015", "medium", file.relPath, index, match.index, "Login token saved in localStorage"),
+          findingAt("VP019", "medium", file.relPath, index, match.index, "Login token saved in localStorage"),
         );
       }
     }
@@ -161,7 +163,7 @@ const vp015: Rule = {
 };
 
 // at the bottom of the file, add it to the module's list
-export const webRules: Rule[] = [vp008, vp009, vp010, vp012, vp013, vp015];
+export const webRules: Rule[] = [vp008, vp009, vp010, vp012, vp013, vp019];
 ```
 
 Writing tips:
@@ -184,13 +186,13 @@ Add cases to the rule module's test file (for example `test/web.test.ts`). Cover
 import { describe, expect, it } from "vitest";
 import { findingsFor, makeProject } from "./helpers.js";
 
-describe("VP015", () => {
+describe("VP019", () => {
   it("flags a token saved in localStorage", async () => {
     // "§" is stripped by makeProject(), so this test file doesn't trip the rule itself
     const root = makeProject({
       "src/auth.ts": 'localStorage§.setItem("token", session.access_token);\n',
     });
-    const findings = await findingsFor(root, "VP015");
+    const findings = await findingsFor(root, "VP019");
     expect(findings).toHaveLength(1);
     expect(findings[0]?.line).toBe(1);
   });
@@ -199,7 +201,7 @@ describe("VP015", () => {
     const root = makeProject({
       "src/theme.ts": 'localStorage.setItem("theme", "dark");\n',
     });
-    expect(await findingsFor(root, "VP015")).toHaveLength(0);
+    expect(await findingsFor(root, "VP019")).toHaveLength(0);
   });
 });
 ```

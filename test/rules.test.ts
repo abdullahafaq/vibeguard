@@ -5,9 +5,9 @@ import { SEVERITIES } from "../src/types.js";
 import { makeProject } from "./helpers.js";
 
 describe("rule catalogue", () => {
-  it("has exactly VP001 to VP014, in order", () => {
+  it("has exactly VP001 to VP018, in order", () => {
     expect(ALL_RULES.map((r) => r.id)).toEqual(
-      Array.from({ length: 14 }, (_, i) => `VP${String(i + 1).padStart(3, "0")}`),
+      Array.from({ length: 18 }, (_, i) => `VP${String(i + 1).padStart(3, "0")}`),
     );
   });
 

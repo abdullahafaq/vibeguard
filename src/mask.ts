@@ -9,6 +9,12 @@ const DOTS = "••••••••";
 /** Known prefixes, longest first so "sk-ant-" wins over "sk-". */
 const KNOWN_PREFIXES = [
   "github_pat_",
+  "sb_secret_",
+  "whsec_",
+  "npm_",
+  "hf_",
+  "SG.",
+  "re_",
   "sk-proj-",
   "sk-ant-",
   "sk_live_",
@@ -65,8 +71,18 @@ const SECRET_SHAPES: RegExp[] = [
   /\bgithub_pat_[A-Za-z0-9_]{22,}/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\bAIza[0-9A-Za-z_-]{35}/g,
+  /\bsb_secret_[A-Za-z0-9_-]{20,}/g,
+  /\bwhsec_[A-Za-z0-9]{24,}/g,
+  /\bnpm_[A-Za-z0-9]{36}\b/g,
+  /\bhf_[A-Za-z0-9]{30,}/g,
+  /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,
+  /\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
 ];
+
+/** `scheme://user:password@host`: the password is hidden, the rest stays so you can find the line. */
+const URL_PASSWORD =
+  /\b((?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^\s:@/'"`]+:)([^\s@/'"`]+)(@)/g;
 
 /**
  * Mask anything secret-shaped in a line of text. This runs on every snippet before it is
@@ -77,6 +93,10 @@ export function redact(text: string): string {
   for (const shape of SECRET_SHAPES) {
     out = out.replace(shape, (match) => maskSecret(match));
   }
+  out = out.replace(
+    URL_PASSWORD,
+    (_all, head: string, _password: string, at: string) => `${head}${DOTS}${at}`,
+  );
   return out;
 }
 

@@ -5,7 +5,7 @@ import { toSarif } from "../src/report/sarif.js";
 import { countBySeverity, firstSentence, hasAtOrAbove, verdict } from "../src/report/summary.js";
 import { renderText, wrap } from "../src/report/text.js";
 import { ALL_RULES } from "../src/rules/index.js";
-import type { ScanResult } from "../src/types.js";
+import type { ScanResult, SkippedFile } from "../src/types.js";
 import { VERSION } from "../src/version.js";
 
 const ESC = String.fromCharCode(27);
@@ -14,6 +14,7 @@ const result: ScanResult = {
   root: "/tmp/my-app",
   filesScanned: 143,
   durationMs: 210,
+  skipped: [],
   findings: [
     {
       ruleId: "VP001",
@@ -23,6 +24,7 @@ const result: ScanResult = {
       column: 41,
       message: "Anthropic API key in a file the browser loads",
       snippet: 'const client = new Anthropic({ apiKey: "sk-ant-••••••••3f2a" })',
+      fingerprint: "abc123def456",
     },
     {
       ruleId: "VP005",
@@ -42,7 +44,7 @@ const result: ScanResult = {
   ],
 };
 
-const clean: ScanResult = { root: "/tmp/my-app", filesScanned: 1, durationMs: 5, findings: [] };
+const clean: ScanResult = { root: "/tmp/my-app", filesScanned: 1, durationMs: 5, skipped: [], findings: [] };
 
 describe("text report", () => {
   const text = renderText(result, { color: false, displayPath: "./my-app" });
@@ -101,8 +103,12 @@ describe("json report", () => {
       "filesScanned",
       "durationMs",
       "summary",
+      "complete",
+      "skipped",
       "findings",
     ]);
+    expect(json.complete).toBe(true);
+    expect(json.skipped).toEqual([]);
     expect(json.summary).toEqual({ critical: 1, high: 2, medium: 0, low: 0, total: 3 });
     expect(json.findings[0]).toEqual({
       ruleId: "VP001",
@@ -113,9 +119,13 @@ describe("json report", () => {
       column: 41,
       message: "Anthropic API key in a file the browser loads",
       snippet: 'const client = new Anthropic({ apiKey: "sk-ant-••••••••3f2a" })',
+      why: ALL_RULES[0]?.why,
+      fix: ALL_RULES[0]?.fix,
       docs: ALL_RULES[0]?.docs,
+      fingerprint: "abc123def456",
     });
     expect(json.findings[2].line).toBeNull();
+    expect(json.findings[2].fingerprint).toBeNull();
   });
 });
 
@@ -150,6 +160,7 @@ describe("sarif report", () => {
       expect(rule).toHaveProperty("shortDescription.text");
       expect(rule).toHaveProperty("fullDescription.text");
       expect(rule).toHaveProperty("help.text");
+      expect(rule).toHaveProperty("help.markdown");
       expect(rule).toHaveProperty("defaultConfiguration.level");
       expect(rule).toHaveProperty(["properties", "security-severity"]);
     }
@@ -160,6 +171,8 @@ describe("sarif report", () => {
     expect(first).toMatchObject({ ruleId: "VP001", ruleIndex: 0, level: "error" });
     expect(first?.locations[0]?.physicalLocation.artifactLocation.uri).toBe("src/lib/ai.ts");
     expect(first?.locations[0]?.physicalLocation.region).toEqual({ startLine: 4, startColumn: 41 });
+    expect(first).toMatchObject({ partialFingerprints: { "vibepatrol/v1": "abc123def456" } });
+    expect(second).not.toHaveProperty("partialFingerprints");
     expect(second?.ruleIndex).toBe(4);
     expect(third?.locations[0]?.physicalLocation.region).toBeUndefined();
     expect(third?.locations[0]?.physicalLocation.artifactLocation.uri).toBe(".env%20%7C%20odd%20name");
@@ -193,5 +206,60 @@ describe("summary helpers", () => {
     expect(hasAtOrAbove(result.findings.slice(1), "low")).toBe(true);
     expect(verdict({ critical: 0, high: 0, medium: 1, low: 0, total: 1 })).toContain("Nothing critical");
     expect(firstSentence('One "two". Three.')).toBe('One "two".');
+  });
+});
+
+describe("incomplete scans are never an all-clear", () => {
+  const skipped: SkippedFile[] = [
+    { file: "db/dump.sql", reason: "too-large", size: 30_000_000 },
+    { file: "src/locked.ts", reason: "unreadable" },
+    { file: "notes/old.txt", reason: "unsupported-encoding" },
+  ];
+  const partial: ScanResult = { ...clean, skipped };
+
+  it("text report warns instead of saying Nice", () => {
+    const out = renderText(partial, { color: false });
+    expect(out).not.toContain("Nice");
+    expect(out).not.toContain("✔");
+    expect(out).toContain("Scan incomplete: 3 files could not be fully checked.");
+    expect(out).toContain("db/dump.sql: over 20 MB");
+    expect(out).toContain("src/locked.ts: could not be read");
+    expect(out).toContain("notes/old.txt: unsupported text encoding");
+    expect(out).toContain("not an all-clear");
+    expect(renderText(partial, { color: false, quiet: true })).toContain("Scan incomplete");
+  });
+
+  it("text report also warns when there are findings", () => {
+    const out = renderText({ ...result, skipped }, { color: false });
+    expect(out).toContain("Scan incomplete");
+    expect(out).toContain("1 critical · 2 high");
+  });
+
+  it("markdown report warns instead of saying no issues", () => {
+    const md = renderMarkdown(partial);
+    expect(md).not.toContain("not a full security review");
+    expect(md).toContain("Scan incomplete: 3 files");
+    expect(md).toContain("db/dump.sql: over 20 MB");
+    expect(renderMarkdown({ ...result, skipped })).toContain("Scan incomplete");
+  });
+
+  it("json report lists the skipped files", () => {
+    const json = JSON.parse(renderJson(partial));
+    expect(json.complete).toBe(false);
+    expect(json.skipped).toEqual(skipped);
+  });
+
+  it("sarif report carries them as warning notifications", () => {
+    const sarif = toSarif(partial) as {
+      runs: {
+        invocations: { toolExecutionNotifications: { level: string; message: { text: string } }[] }[];
+      }[];
+    };
+    const notes = sarif.runs[0]?.invocations[0]?.toolExecutionNotifications ?? [];
+    expect(notes).toHaveLength(3);
+    expect(notes[0]?.level).toBe("warning");
+    expect(notes[0]?.message.text).toContain("db/dump.sql");
+    const clean = toSarif({ ...partial, skipped: [] }) as typeof sarif;
+    expect(clean.runs[0]?.invocations[0]?.toolExecutionNotifications).toEqual([]);
   });
 });

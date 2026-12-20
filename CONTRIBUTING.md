@@ -38,7 +38,7 @@ The last command runs your local build on the vibepatrol repo itself.
 | `npm run format` | Fix formatting with Biome |
 | `npm run typecheck` | Type-check everything without building |
 
-Before you open a pull request, make sure these pass. CI runs the same steps on Node 20 and 22, then scans the repo with vibepatrol itself:
+Before you open a pull request, make sure these pass. CI runs the same steps on Ubuntu, macOS and Windows with Node 20, 22 and 26, then scans a sample folder and the repo itself with vibepatrol:
 
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
@@ -72,7 +72,7 @@ In docs, show only obviously masked examples like `sk-ant-•••••••�
 
 **Write for beginners.** Rule text (`why`, `fix`, messages) should make sense to someone in their first month of coding. Plain words, short sentences, say what to actually do. Avoid jargon, or explain it the first time.
 
-**Rule ids are forever.** Never rename or reuse a `VGxxx` id. If a rule is retired, its id stays retired.
+**Rule ids are forever.** Never rename or reuse a `VPxxx` id. If a rule is retired, its id stays retired.
 
 ## Style
 
@@ -85,7 +85,31 @@ In docs, show only obviously masked examples like `sk-ant-•••••••�
 
 - One test file per rule module, plus tests for the CLI, the walker, masking and each report format.
 - Use `makeProject()` from `test/helpers.ts` to build a throwaway project in a temp folder, and `findingsFor()` to scan it. Don't commit fixture projects.
+- Tests must pass on Windows as well as Linux and macOS. Build paths with `node:path`, never hard-code `/` or `\\` in expectations about the file system, and don't depend on line endings (the repo is checked out with LF).
 - Every rule needs at least one **should flag** case and one **must not flag** look-alike. The second is the one that keeps users from turning the tool off.
+
+### The fixture corpus
+
+`test/fixtures/` holds two small, committed sample projects that the engine tests and CI scan end to end:
+
+- `test/fixtures/vulnerable/` is full of the mistakes vibepatrol exists to catch.
+- `test/fixtures/safe/` is a look-alike project that must stay clean.
+- Each has an `expected.json` listing the findings the scanner must report (or none). When you add or change a rule, add a case to both folders and update `expected.json`. If a rule starts flagging the safe folder, that's a false positive and the test fails.
+
+Fixtures are the one place we commit sample projects, and the same rule applies: no secret-shaped strings, even fake ones. Fixtures build those at runtime instead.
+
+## Releasing
+
+Only maintainers do this. Releases are tagged `vX.Y.Z` and published by `.github/workflows/release.yml`.
+
+1. Update `version` in `package.json` (and `package-lock.json`, e.g. with `npm version X.Y.Z --no-git-tag-version`).
+2. Update the pinned version in `action.yml` (every `vibepatrol@X.Y.Z`) to the same number. The Action runs that exact npm release instead of `latest`, so users get the code the tag describes. CI fails if `action.yml` and `package.json` disagree.
+3. Move the `Unreleased` notes in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading. These become the GitHub release notes.
+4. Merge to `main`, then push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. The workflow runs lint, typecheck, tests and build, checks that the tag, `package.json` and `action.yml` agree, runs `npm publish --provenance --access public` using the `NPM_TOKEN` repository secret, and creates the GitHub release.
+6. Move the floating `v0` tag the Action is used by (`abdullahafaq/vibepatrol@v0`) to the new release.
+
+The published npm package contains only `dist/`, `README.md` and `LICENSE`. Other folders (such as `skills/`) are not published.
 
 ## Pull requests
 

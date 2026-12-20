@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { Finding, Rule } from "../types.js";
-import { findingAt, LineIndex, matchAll } from "./util.js";
+import { adjustForDocs, blankComments, findingAt, LineIndex, matchAll } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
 // VP007: Firebase rules let anyone read or write
@@ -55,9 +55,11 @@ const vp007: Rule = {
       const isRulesFile = name === "firestore.rules" || name === "storage.rules" || name.endsWith(".rules");
       const isRtdb = name === "database.rules.json";
       if (!isRulesFile && !isRtdb) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const index = new LineIndex(raw);
+      // A commented-out rule is not a live rule. Realtime Database rules are JSON and have no comments.
+      const text = isRtdb ? raw : blankComments(raw, "c");
       const product = name.startsWith("storage")
         ? "Storage"
         : isRtdb
@@ -69,16 +71,12 @@ const vp007: Rule = {
       if (isRtdb) {
         for (const match of matchAll(RTDB_OPEN, text)) {
           const op = match[1] === "write" ? "write" : "read";
-          findings.push(
-            findingAt(
-              "VP007",
-              "critical",
-              file.relPath,
-              index,
-              match.index,
-              `${product} rules let anyone ${op} this data`,
-            ),
+          const { severity, message } = adjustForDocs(
+            file.relPath,
+            "critical",
+            `${product} rules let anyone ${op} this data`,
           );
+          findings.push(findingAt("VP007", severity, file.relPath, index, match.index, message));
         }
         continue;
       }
@@ -86,16 +84,12 @@ const vp007: Rule = {
       const emit = (regex: RegExp, suffix: string): void => {
         for (const match of matchAll(regex, text)) {
           const ops = describe(match[1] ?? "");
-          findings.push(
-            findingAt(
-              "VP007",
-              "critical",
-              file.relPath,
-              index,
-              match.index,
-              `${product} rules let anyone ${ops}${suffix}`,
-            ),
+          const { severity, message } = adjustForDocs(
+            file.relPath,
+            "critical",
+            `${product} rules let anyone ${ops}${suffix}`,
           );
+          findings.push(findingAt("VP007", severity, file.relPath, index, match.index, message));
         }
       };
       emit(ALLOW_IF_TRUE, "");

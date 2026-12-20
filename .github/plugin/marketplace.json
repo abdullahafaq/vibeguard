@@ -1,0 +1,14 @@
+{
+  "name": "vibepatrol",
+  "owner": {
+    "name": "Abdullah Afaq"
+  },
+  "plugins": [
+    {
+      "name": "vibepatrol",
+      "description": "Offline security scan for apps built with AI, with a guided fix loop.",
+      "version": "0.2.0",
+      "source": "./"
+    }
+  ]
+}

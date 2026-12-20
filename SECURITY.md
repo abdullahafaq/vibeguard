@@ -33,9 +33,10 @@ Things that are better as a normal [issue](https://github.com/abdullahafaq/vibep
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
+| 0.2.x | Yes |
+| 0.1.x | No, please upgrade |
 
-Only the latest release gets fixes. The GitHub Action always runs the latest version from npm.
+Only the latest release gets fixes. The GitHub Action pins the exact npm release that matches its tag, so it never runs unreviewed code.
 
 ## Leaked a key yourself?
 

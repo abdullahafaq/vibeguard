@@ -3,8 +3,8 @@ description: A safety check for apps you built with AI. Finds leaked keys, open 
 author: Abdullah Afaq
 
 branding:
-  icon: shield
-  color: green
+  icon: crosshair
+  color: orange
 
 inputs:
   path:
@@ -15,11 +15,17 @@ inputs:
     description: Fail the step if there is a finding at or above this severity (critical, high, medium, low or none).
     required: false
     default: high
+  fail-on-skipped:
+    description: Fail the step if any file could not be fully checked, so a partial scan is never mistaken for an all-clear (true or false).
+    required: false
+    default: "true"
   sarif:
     description: Write vibepatrol.sarif and upload it to GitHub code scanning (true or false).
     required: false
     default: "true"
 
+# The vibepatrol version below is pinned on purpose and must equal "version" in package.json.
+# It is bumped on release (see CONTRIBUTING.md), and CI fails if the two drift apart.
 runs:
   using: composite
   steps:
@@ -31,7 +37,7 @@ runs:
       env:
         VP_PATH: ${{ inputs.path }}
       run: |
-        npx --yes vibepatrol@latest "$VP_PATH" --format sarif --output vibepatrol.sarif --fail-on none --no-color
+        npx --yes vibepatrol@0.2.0 "$VP_PATH" --format sarif --output vibepatrol.sarif --force --fail-on none --no-color
 
         # Paths in the report are relative to the scanned folder. When that folder isn't the repo
         # root, prefix them so GitHub links each alert to the right file.
@@ -46,6 +52,14 @@ runs:
               for (const location of result.locations ?? []) {
                 const artifact = location.physicalLocation?.artifactLocation;
                 if (artifact?.uri) artifact.uri = prefix + artifact.uri;
+              }
+            }
+            for (const invocation of run.invocations ?? []) {
+              for (const note of invocation.toolExecutionNotifications ?? []) {
+                for (const location of note.locations ?? []) {
+                  const artifact = location.physicalLocation?.artifactLocation;
+                  if (artifact?.uri) artifact.uri = prefix + artifact.uri;
+                }
               }
             }
           }
@@ -67,4 +81,8 @@ runs:
       env:
         VP_PATH: ${{ inputs.path }}
         VP_FAIL_ON: ${{ inputs.fail-on }}
-      run: npx --yes vibepatrol@latest "$VP_PATH" --fail-on "$VP_FAIL_ON" --no-color
+        VP_FAIL_ON_SKIPPED: ${{ inputs.fail-on-skipped }}
+      run: |
+        args=(--fail-on "$VP_FAIL_ON" --no-color)
+        if [ "$VP_FAIL_ON_SKIPPED" = "true" ]; then args+=(--fail-on-skipped); fi
+        npx --yes vibepatrol@0.2.0 "$VP_PATH" "${args[@]}"

@@ -42,14 +42,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: abdullahafaq/vibepatrol@v0
+      - uses: abdullahafaq/vibepatrol@v0.2.0
 ```
 
-That's it. On every push and pull request it will:
+Pin the action to a release tag, as above, so a new release never changes your build unannounced. That's it. On every push and pull request it will:
 
 1. scan the repo and write `vibepatrol.sarif`,
 2. upload it to GitHub code scanning, so findings show up in the **Security** tab and inline on pull requests,
-3. print the normal readable report in the job log, and fail the job if anything is **high** or worse.
+3. print the normal readable report in the job log, and fail the job if anything is **high** or worse, or if a file could not be fully checked.
 
 ### Inputs
 
@@ -57,23 +57,25 @@ That's it. On every push and pull request it will:
 |---|---|---|
 | `path` | `.` | Folder to scan, relative to the repo root. |
 | `fail-on` | `high` | Fail the job if there's a finding at or above this severity. One of `critical`, `high`, `medium`, `low`, `none`. |
+| `fail-on-skipped` | `true` | Fail the job if any file could not be fully checked (too large, unreadable or an unsupported text encoding), so a partial scan is never mistaken for an all-clear. Set to `false` to only warn. |
 | `sarif` | `true` | Write `vibepatrol.sarif` and upload it to GitHub code scanning. Set to `false` to skip. |
 
 Example with every input set:
 
 ```yaml
-      - uses: abdullahafaq/vibepatrol@v0
+      - uses: abdullahafaq/vibepatrol@v0.2.0
         with:
           path: apps/web
           fail-on: critical
+          fail-on-skipped: false
           sarif: false
 ```
 
 ### Things worth knowing
 
-- The action runs `npx --yes vibepatrol@latest`, so you always get the newest rules without bumping anything. If you need a fixed version, see [Other CI systems](#other-ci-systems) and pin it yourself.
+- Each release of the action runs the exact vibepatrol version it was released with, so pinning the action pins the scanner. To get newer rules, bump the action tag. For other CI systems, see [Other CI systems](#other-ci-systems).
 - It needs Node 20 or newer on the runner. GitHub-hosted runners already have it. On a self-hosted runner, add `actions/setup-node` before it.
-- `@v0` follows the latest `0.x` release of the action. To lock it completely, use a full commit SHA instead of `@v0`.
+- A release tag such as `@v0.2.0` is fixed. For the strongest guarantee, use a full commit SHA instead of a tag.
 
 ## SARIF and GitHub code scanning
 
@@ -90,6 +92,8 @@ You can also produce SARIF yourself:
 ```bash
 npx vibepatrol --format sarif --output vibepatrol.sarif
 ```
+
+`--output` will not overwrite an existing file unless you add `--force`. Each result carries a fingerprint, so GitHub can follow an alert as the code around it moves.
 
 ## A job summary in Markdown
 
@@ -144,19 +148,19 @@ Anything that can run Node 20+ can run vibepatrol. The exit code does the work: 
 vibepatrol:
   image: node:22
   script:
-    - npx --yes vibepatrol@0.1.0 . --fail-on high
+    - npx --yes vibepatrol@0.2.0 . --fail-on high --fail-on-skipped
 ```
 
 **A pinned version in any CI**
 
 ```bash
-npx --yes vibepatrol@0.1.0 . --fail-on high
+npx --yes vibepatrol@0.2.0 . --fail-on high --fail-on-skipped
 ```
 
 **Save a report as a build artefact**
 
 ```bash
-npx --yes vibepatrol . --format json --output vibepatrol.json --fail-on none
+npx --yes vibepatrol@0.2.0 . --format json --output vibepatrol.json --force --fail-on none
 ```
 
 ## Exit codes
@@ -164,7 +168,7 @@ npx --yes vibepatrol . --format json --output vibepatrol.json --fail-on none
 | Code | Meaning |
 |---|---|
 | `0` | Nothing at or above the `--fail-on` level. |
-| `1` | At least one finding at or above the `--fail-on` level (default `high`). |
+| `1` | At least one finding at or above the `--fail-on` level (default `high`), or `--fail-on-skipped` was set and a file was skipped. |
 | `2` | Usage or runtime error, like an unknown flag or a path that doesn't exist. |
 
 Use `--fail-on none` when you only want a report and never a failure.

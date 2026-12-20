@@ -1,6 +1,7 @@
 import { ALL_RULES } from "../rules/index.js";
 import type { ScanResult, Severity } from "../types.js";
 import { VERSION } from "../version.js";
+import { describeSkipped, skippedFiles } from "./summary.js";
 
 /**
  * SARIF 2.1.0, the format GitHub code scanning understands. Upload it with
@@ -80,6 +81,7 @@ export function toSarif(result: ScanResult): Record<string, unknown> {
           },
         },
       ],
+      ...(finding.fingerprint ? { partialFingerprints: { "vibepatrol/v1": finding.fingerprint } } : {}),
       properties: { severity: finding.severity },
     };
   });
@@ -98,6 +100,20 @@ export function toSarif(result: ScanResult): Record<string, unknown> {
             rules,
           },
         },
+        invocations: [
+          {
+            executionSuccessful: true,
+            toolExecutionNotifications: skippedFiles(result).map((skip) => ({
+              level: "warning",
+              message: {
+                text: `Not fully checked, so the scan is incomplete. ${describeSkipped(skip)}.`,
+              },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: toUri(skip.file), uriBaseId: "%SRCROOT%" } } },
+              ],
+            })),
+          },
+        ],
         columnKind: "utf16CodeUnits",
         results,
       },

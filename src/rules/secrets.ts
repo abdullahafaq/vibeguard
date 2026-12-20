@@ -1,17 +1,20 @@
 import { basename, extname } from "node:path";
 import { maskEnvLine, maskIn } from "../mask.js";
-import type { Finding, Rule, RuleContext } from "../types.js";
+import type { Finding, Rule, RuleContext, Severity } from "../types.js";
 import {
+  adjustForDocs,
   envFiles,
   exposureOf,
   findingAt,
   isCodeFile,
   isEnvFile,
   isExampleFile,
-  isSecretScannable,
   LineIndex,
+  looksLikeLiveKey,
   makeSnippet,
   matchAll,
+  secretFiles,
+  shannonEntropy,
 } from "./util.js";
 
 // ---------------------------------------------------------------------------------------------
@@ -23,16 +26,50 @@ interface SecretPattern {
   regex: RegExp;
   /** Require the key body to contain both a letter and a digit, which every real key does. */
   needsMixed: boolean;
+  /** Severity for this kind of key. Defaults to critical. */
+  severity?: Severity;
 }
 
 const SECRET_PATTERNS: SecretPattern[] = [
   { label: "Anthropic API key", regex: /sk-ant-[A-Za-z0-9_-]{20,}/g, needsMixed: true },
   { label: "OpenAI API key", regex: /\bsk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{20,}/g, needsMixed: true },
   { label: "Stripe secret key", regex: /\b[sr]k_live_[0-9a-zA-Z]{16,}/g, needsMixed: true },
+  {
+    label: "Stripe test secret key",
+    regex: /\b[sr]k_test_[0-9a-zA-Z]{16,}/g,
+    needsMixed: true,
+    severity: "medium",
+  },
+  {
+    label: "Stripe webhook secret",
+    regex: /\bwhsec_[A-Za-z0-9]{24,}/g,
+    needsMixed: true,
+    severity: "high",
+  },
   { label: "AWS access key", regex: /\bAKIA[0-9A-Z]{16}\b/g, needsMixed: false },
   { label: "GitHub token", regex: /\bgh[pousr]_[A-Za-z0-9]{36,}/g, needsMixed: true },
+  { label: "GitHub fine-grained token", regex: /\bgithub_pat_[A-Za-z0-9_]{22,}/g, needsMixed: true },
   { label: "Slack token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g, needsMixed: true },
+  { label: "Supabase secret key", regex: /\bsb_secret_[A-Za-z0-9_-]{20,}/g, needsMixed: true },
+  {
+    label: "Resend API key",
+    regex: /\bre_(?:[A-Za-z0-9]{6,}_[A-Za-z0-9]{16,}|[A-Za-z0-9]{32,})\b/g,
+    needsMixed: true,
+  },
+  {
+    label: "SendGrid API key",
+    regex: /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g,
+    needsMixed: true,
+  },
+  { label: "npm token", regex: /\bnpm_[A-Za-z0-9]{36}\b/g, needsMixed: true },
+  { label: "Hugging Face token", regex: /\bhf_[A-Za-z0-9]{30,}/g, needsMixed: true },
 ];
+
+/** Google API keys are public by design in Firebase and Maps setups, so they need context. */
+const GOOGLE_API_KEY = /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g;
+const FIREBASE_CONTEXT =
+  /authDomain|firebaseapp\.com|firebaseConfig|initializeApp|storageBucket|messagingSenderId/;
+const MAPS_CONTEXT = /maps|places|geocod|recaptcha|analytics|youtube/i;
 
 const PRIVATE_KEY_HEADER = /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED |)PRIVATE KEY-----/g;
 const JWT_SHAPE = /\beyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g;
@@ -70,6 +107,11 @@ export function isServiceRoleJwt(payload: string): boolean {
   }
 }
 
+/** The part of a key after its vendor prefix ("sk-ant-", "ghp_" and so on). */
+function keyBody(token: string): string {
+  return token.replace(/^[a-z]+[-_](?:[a-z]+[-_])?/i, "").replace(/^AIza|^AKIA|^SG\./, "");
+}
+
 function where(ctx: RuleContext, relPath: string): string {
   return ctx.isClientSide(relPath) ? "in a file the browser loads" : "hardcoded in this file";
 }
@@ -100,27 +142,34 @@ const vp001: Rule = {
   docs: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
   check(ctx) {
     const findings: Finding[] = [];
-    for (const file of ctx.files) {
+    for (const file of secretFiles(ctx)) {
       const rel = file.relPath;
-      if (!isSecretScannable(rel) || isEnvFile(rel) || isExampleFile(rel)) continue;
+      if (isEnvFile(rel) || isExampleFile(rel)) continue;
       const text = ctx.readFile(rel);
       if (!text) continue;
       const index = new LineIndex(text);
       const seen = new Set<string>();
-      const push = (offset: number, label: string, secret?: string): void => {
+      const push = (
+        offset: number,
+        label: string,
+        secret: string | undefined,
+        severity: Severity,
+        live: boolean,
+      ): void => {
         const { line, column } = index.position(offset);
         const key = `${line}:${label}`;
         if (seen.has(key)) return;
         seen.add(key);
         const lineText = index.lineText(line);
         const snippet = makeSnippet(secret ? maskIn(lineText, secret) : lineText, column);
+        const adjusted = adjustForDocs(rel, severity, `${label} ${where(ctx, rel)}`, live);
         findings.push({
           ruleId: "VP001",
-          severity: "critical",
+          severity: adjusted.severity,
           file: rel,
           line,
           column,
-          message: `${label} ${where(ctx, rel)}`,
+          message: adjusted.message,
           snippet,
         });
       };
@@ -130,17 +179,35 @@ const vp001: Rule = {
           const token = match[0];
           const after = text.slice(match.index + token.length, match.index + token.length + 3);
           if (looksLikePlaceholder(token, after, pattern.needsMixed)) continue;
-          push(match.index, pattern.label, token);
+          const body = keyBody(token);
+          if (pattern.needsMixed && body.length >= 20 && shannonEntropy(body) < 2.8) continue;
+          push(match.index, pattern.label, token, pattern.severity ?? "critical", looksLikeLiveKey(body));
         }
+      }
+
+      for (const match of matchAll(GOOGLE_API_KEY, text)) {
+        const token = match[0];
+        const after = text.slice(match.index + token.length, match.index + token.length + 3);
+        if (looksLikePlaceholder(token, after, true)) continue;
+        if (shannonEntropy(token.slice(4)) < 3) continue;
+        const around = text.slice(Math.max(0, match.index - 400), match.index + 400);
+        // Firebase web config keys are meant to be public.
+        if (FIREBASE_CONTEXT.test(around)) continue;
+        const severity: Severity = MAPS_CONTEXT.test(index.lineText(index.position(match.index).line))
+          ? "medium"
+          : "high";
+        push(match.index, "Google API key", token, severity, looksLikeLiveKey(token.slice(4)));
       }
 
       for (const match of matchAll(PRIVATE_KEY_HEADER, text)) {
         const { line } = index.position(match.index);
-        if (hasKeyBody(index, line)) push(match.index, "Private key");
+        if (hasKeyBody(index, line)) push(match.index, "Private key", undefined, "critical", true);
       }
 
       for (const match of matchAll(JWT_SHAPE, text)) {
-        if (isServiceRoleJwt(match[1] ?? "")) push(match.index, "Supabase service_role key", match[0]);
+        if (isServiceRoleJwt(match[1] ?? "")) {
+          push(match.index, "Supabase service_role key", match[0], "critical", true);
+        }
       }
     }
     return findings;
@@ -158,22 +225,34 @@ const ALWAYS_SECRET = [
   "SERVICE_ROLE",
   "PRIVATE",
   "PASSWORD",
+  "PASSWD",
   "DATABASE_URL",
   "DB_PASSWORD",
-  "API_SECRET",
-  "JWT_SECRET",
-  "STRIPE_SECRET",
+  "JWT",
+  "WEBHOOK_SIGNING",
 ];
 const SECRET_WITH_KEY = ["OPENAI", "ANTHROPIC", "CLAUDE", "ADMIN"];
+/** `API_KEY`, `ACCESS_KEY`, `AUTH_TOKEN` and so on, as whole words. */
+const KEY_OR_TOKEN_WORD =
+  /(?:^|_)(?:API_?KEY|APIKEY|ACCESS_?KEY|AUTH_?KEY|MASTER_?KEY|ADMIN_?KEY|ACCESS_?TOKEN|AUTH_?TOKEN|BEARER|TOKEN)(?:_|$)/;
+/** Names that are public by design: publishable, anon and "site" keys, and services whose browser keys are meant to be shown. */
+const PUBLIC_BY_DESIGN =
+  /ANON|PUBLISHABLE|PUBLIC_KEY|SITE_?KEY|CLIENT_?KEY|FIREBASE|GOOGLE_MAPS|MAPS|MAPBOX|ALGOLIA|POSTHOG|SENTRY|AMPLITUDE|MIXPANEL|SEGMENT|ANALYTICS|RECAPTCHA|TURNSTILE|HCAPTCHA|LOGROCKET|HOTJAR|INTERCOM|CRISP|CSRF|(?:^|_)GA_|GTAG|CLERK_PUBLISHABLE|EMAILJS|SUPABASE_(?!SERVICE)(?!.*SECRET)/;
 
 /**
- * Is the part after the public prefix the name of something secret? `SUPABASE_ANON_KEY` is fine
- * (it is designed to be public). Provider names like OPENAI only count when paired with KEY,
- * TOKEN, SECRET or PASSWORD, so `NEXT_PUBLIC_OPENAI_MODEL` is not flagged.
+ * Is the part after the public prefix the name of something secret? Publishable, anon and public
+ * keys (`SUPABASE_ANON_KEY`, `STRIPE_PUBLISHABLE_KEY`) are fine, they are designed to be shown.
+ * Anything with SECRET, PRIVATE, SERVICE_ROLE, PASSWORD or a token or API key from a provider whose
+ * keys are private counts. Provider names like OPENAI also count with a bare KEY, so
+ * `NEXT_PUBLIC_OPENAI_MODEL` is not flagged.
  */
 export function isSecretName(rest: string): boolean {
-  if (ALWAYS_SECRET.some((word) => rest.includes(word))) return true;
   if (/(?:^|_)SK(?:_|$)/.test(rest)) return true;
+  if (ALWAYS_SECRET.some((word) => rest.includes(word))) {
+    return !/PUBLISHABLE|ANON(?:_|$)/.test(rest) || /SERVICE_ROLE|PRIVATE|SECRET/.test(rest);
+  }
+  if (PUBLIC_BY_DESIGN.test(rest)) return false;
+  if (KEY_OR_TOKEN_WORD.test(rest)) return true;
   if (SECRET_WITH_KEY.some((word) => rest.includes(word)) && /KEY|TOKEN|SECRET|PASSWORD/.test(rest)) {
     return true;
   }
@@ -221,11 +300,12 @@ const vp002: Rule = {
         const key = `${line}:${name}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        const message = env
+        const base = env
           ? `${name} is set here and will be shipped to the browser`
           : `${name} is used here and is shipped to the browser`;
+        const { severity, message } = adjustForDocs(rel, "critical", base);
         const snippet = env ? makeSnippet(maskEnvLine(index.lineText(line))) : undefined;
-        findings.push(findingAt("VP002", "critical", rel, index, match.index, message, snippet));
+        findings.push(findingAt("VP002", severity, rel, index, match.index, message, snippet));
       }
     }
     return findings;
@@ -287,6 +367,10 @@ const vp003: Rule = {
 // ---------------------------------------------------------------------------------------------
 
 const SSH_KEY_NAMES = new Set(["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
+const KEYSTORE_EXTS = new Set([".keystore", ".jks", ".p12", ".pfx", ".pkcs12"]);
+const SERVICE_ACCOUNT_TYPE = /"type"\s*:\s*"service_account"/;
+/** Don't open JSON files bigger than this just to look for a service account. */
+const MAX_CREDENTIAL_JSON_BYTES = 256 * 1024;
 
 /** Decide if a file is a key or credentials file, reading at most a substring test (never printing). */
 function credentialKind(ctx: RuleContext, relPath: string, size: number): string | null {
@@ -294,26 +378,30 @@ function credentialKind(ctx: RuleContext, relPath: string, size: number): string
   const ext = extname(name);
   if (isExampleFile(relPath)) return null;
   if (SSH_KEY_NAMES.has(name)) return "an SSH private key";
-  if (ext === ".p12" || ext === ".pfx") return "a certificate bundle with a private key";
+  if (ext === ".p12" || ext === ".pfx" || ext === ".pkcs12") return "a certificate bundle with a private key";
+  if (KEYSTORE_EXTS.has(ext)) return "a signing keystore";
 
-  const contains = (needle: string): boolean => {
-    if (size > 1024 * 1024) return false;
+  const read = (limit: number): string => {
+    if (size > limit) return "";
     try {
-      return ctx.readFile(relPath).includes(needle);
+      return ctx.readFile(relPath);
     } catch {
-      return false;
+      return "";
     }
   };
 
   if (ext === ".pem" || ext === ".key") {
-    return contains("PRIVATE KEY") ? "a private key" : null;
+    return read(1024 * 1024).includes("PRIVATE KEY") ? "a private key" : null;
   }
   if (ext === ".json") {
+    const text = read(MAX_CREDENTIAL_JSON_BYTES);
+    if (!text.includes('"private_key"')) return null;
     const isCredentialName =
       name.startsWith("service-account") ||
-      name.includes("-firebase-adminsdk-") ||
+      name.startsWith("serviceaccount") ||
+      name.includes("firebase-adminsdk") ||
       name === "credentials.json";
-    if (isCredentialName && contains('"private_key"')) return "a service account key";
+    if (isCredentialName || SERVICE_ACCOUNT_TYPE.test(text)) return "a service account key";
   }
   return null;
 }
@@ -362,4 +450,252 @@ const vp014: Rule = {
   },
 };
 
-export const secretRules: Rule[] = [vp001, vp002, vp003, vp014];
+// ---------------------------------------------------------------------------------------------
+// VP015: database connection string with a password in it
+// ---------------------------------------------------------------------------------------------
+
+const DB_URL =
+  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?):\/\/([^\s:@/'"`<>{}]+):([^\s@/'"`<>]+)@([^\s/'"`:?#<>]+)/gi;
+const DB_NAMES: Record<string, string> = {
+  postgres: "PostgreSQL",
+  postgresql: "PostgreSQL",
+  mysql: "MySQL",
+  mariadb: "MariaDB",
+  mongodb: "MongoDB",
+  "mongodb+srv": "MongoDB",
+  redis: "Redis",
+  rediss: "Redis",
+};
+const PLACEHOLDER_PASSWORD =
+  /^(?:password|pass|pwd|passwd|secret|changeme|change-me|yourpassword|your[-_]?password|postgres|root|admin|user|test|dev|mysql|example|redis|mongo|mypassword|db[-_]?password|pass(?:word)?123|123456|\*+|x+|\.+|•+)$/i;
+const TEMPLATE_VALUE = /^[$%<[{]|\$\{|\{\{|%\(|\bxxx|\*{3,}|\.{3}|•|…|\[YOUR|\bYOUR[-_ ]|<[^>]*>/i;
+/** Hosts that only exist inside your machine or your container network. */
+const LOCAL_HOST =
+  /^(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal|[^.]+)$|\.(?:local|internal|lan|test|localhost|svc|cluster|example)$|^(?:example\.(?:com|org|net)|host(?:name)?|your[-_]?host.*|db[-_]?host|.*\.example\.(?:com|org|net))$/i;
+
+/** In a notebook, strings are escaped inside JSON. Blank the backslashes so offsets stay the same. */
+function unescapeJsonQuotes(rel: string, text: string): string {
+  return rel.endsWith(".ipynb") ? text.replace(/\\"/g, ' "') : text;
+}
+
+const vp015: Rule = {
+  id: "VP015",
+  title: "Database password hardcoded in a connection string",
+  severity: "high",
+  category: "secrets",
+  summary: "A database URL with the username and password written into it sits in your code.",
+  why:
+    "A URL like postgres://user:password@host/db hands over full access to your database to anyone who can " +
+    "read the file. If it is on GitHub or in a browser bundle, bots find it quickly and copy or wipe your " +
+    "data. The password also stays in git history after you delete the line.",
+  fix: [
+    "Move the connection string into an env variable, rotate the password and read it on the server only.",
+    "",
+    "1. Change the database password in your provider's dashboard (Supabase, Neon, Railway, Atlas, ...).",
+    "2. Put the new URL in .env.local or your host's environment settings:",
+    "     DATABASE_URL=your-new-connection-string",
+    "3. Read it in server code only:",
+    "     const db = new Pool({ connectionString: process.env.DATABASE_URL });",
+    "4. Make sure .env files are in .gitignore (see VP003).",
+    "5. If the old URL was ever pushed, treat it as leaked. The leaked-key guide helps:",
+    "     https://github.com/abdullahafaq/vibepatrol/blob/main/docs/I-LEAKED-A-KEY.md",
+  ].join("\n"),
+  docs: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+  check(ctx) {
+    const findings: Finding[] = [];
+    for (const file of secretFiles(ctx)) {
+      const rel = file.relPath;
+      if (isEnvFile(rel) || isExampleFile(rel)) continue;
+      const raw = ctx.readFile(rel);
+      if (!raw) continue;
+      if (!raw.includes("://")) continue;
+      const text = unescapeJsonQuotes(rel, raw);
+      const index = new LineIndex(text);
+      const seen = new Set<number>();
+      for (const match of matchAll(DB_URL, text)) {
+        const password = match[3] ?? "";
+        const host = match[4] ?? "";
+        if (!password || PLACEHOLDER_PASSWORD.test(password) || TEMPLATE_VALUE.test(password)) continue;
+        if (TEMPLATE_VALUE.test(match[2] ?? "") || TEMPLATE_VALUE.test(host)) continue;
+        if (PLACEHOLDER_WORDS.test(password)) continue;
+        if (LOCAL_HOST.test(host)) continue;
+        const { line, column } = index.position(match.index);
+        if (seen.has(line)) continue;
+        seen.add(line);
+        const kind = DB_NAMES[(match[1] ?? "").toLowerCase()] ?? "Database";
+        const client = ctx.isClientSide(rel);
+        const base = `${kind} connection string with a password ${client ? "in a file the browser loads" : "hardcoded in this file"}`;
+        const adjusted = adjustForDocs(rel, client ? "critical" : "high", base);
+        findings.push({
+          ruleId: "VP015",
+          severity: adjusted.severity,
+          file: rel,
+          line,
+          column,
+          message: adjusted.message,
+          snippet: makeSnippet(index.lineText(line), column),
+        });
+      }
+    }
+    return findings;
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// VP016: hardcoded password or secret in a variable
+// ---------------------------------------------------------------------------------------------
+
+const SECRET_NAME_WORDS =
+  "password|passwd|passphrase|pwd|secret|api[_-]?key|apikey|auth[_-]?token|access[_-]?token|private[_-]?key|client[_-]?secret|jwt[_-]?secret|signing[_-]?key|encryption[_-]?key";
+/** `password: "value"`, `API_KEY = 'value'`, `"jwtSecret": "value"`, `secret := "value"`. */
+const QUOTED_ASSIGNMENT = new RegExp(
+  String.raw`(?<![\w.-])(["']?)([A-Za-z0-9_.-]*(?:${SECRET_NAME_WORDS})[A-Za-z0-9_-]*)\1\s*(?::=|=(?![=>])|:)\s*(["'\x60])((?:(?!\3)[^\\\n])+)\3`,
+  "gi",
+);
+/** YAML, ini, properties and Dockerfile style: `password: value`, `DB_PASSWORD=value`, `ENV SECRET=value`. */
+const BARE_ASSIGNMENT = new RegExp(
+  String.raw`^[ \t]*(?:ENV[ \t]+|ARG[ \t]+|export[ \t]+|-[ \t]+)?([A-Za-z0-9_.-]*(?:${SECRET_NAME_WORDS})[A-Za-z0-9_-]*)[ \t]*[=:][ \t]*([^\s"'#\x60][^\s#]*)[ \t]*$`,
+  "gim",
+);
+const BARE_ASSIGNMENT_EXTS = new Set([
+  ".yml",
+  ".yaml",
+  ".ini",
+  ".cfg",
+  ".conf",
+  ".properties",
+  ".sh",
+  ".bash",
+]);
+/** Variable names that look like secrets but hold labels, paths, hashes or settings. */
+const BENIGN_NAME_SUFFIX =
+  /(?:hash|label|placeholder|text|field|input|type|url|uri|path|regex|pattern|length|policy|error|message|msg|title|hint|required|strength|reset|forgot|confirm|visible|show|toggle|file|env|name|header|param|prop|class|selector|route|page|form|button|link|prompt|salt|rounds|ref|id|expires|ttl|min|max|words|list|names|keys)$/i;
+const BENIGN_VALUE_WORDS =
+  /^(?:true|false|null|none|nil|undefined|string|number|boolean|required|optional|hidden|text|password|secret|authenticated|anonymous|bearer|basic|enabled|disabled)$/i;
+const LOCALE_DIRS = new Set([
+  "locales",
+  "locale",
+  "i18n",
+  "lang",
+  "langs",
+  "translations",
+  "messages",
+  "l10n",
+]);
+
+/** True for a value that is clearly a placeholder, a template or a reference to somewhere else. */
+export function isPlaceholderValue(value: string): boolean {
+  const v = value.trim();
+  if (!v) return true;
+  if (TEMPLATE_VALUE.test(v)) return true;
+  if (/^!|^\$|^@|^vault:|^env:|^ref:|^secret:|^file:|^ssm:|^arn:/i.test(v)) return true;
+  if (
+    /x{4}|your[-_ ]|example|replace|placeholder|dummy|changeme|change[-_ ]me|redacted|insert|todo|fixme|lorem|sample|foobar|not[-_ ]?set|unset/i.test(
+      v,
+    )
+  ) {
+    return true;
+  }
+  if (/(.)\1{5,}/.test(v)) return true;
+  return BENIGN_VALUE_WORDS.test(v);
+}
+
+/** Plain words, snake_case or camelCase identifiers and env var names are not secrets. */
+function looksLikeIdentifierOrWord(value: string): boolean {
+  if (/^[a-z]+(?:[-_ ][a-z]+)*$/.test(value)) return true;
+  if (/^[A-Z][A-Z0-9_]+$/.test(value)) return true;
+  if (/^[a-z]+(?:[A-Z][a-z]+)+$/.test(value)) return true;
+  if (/^[A-Za-z]+(?:\.[A-Za-z]+)+$/.test(value)) return true;
+  if ((value.match(/\|/g) ?? []).length >= 2) return true;
+  if (/^(?:\.{0,2}\/|https?:\/\/[^@\s]*$|[A-Za-z]:\\)/.test(value)) return true;
+  return false;
+}
+
+/** Decide if a quoted value assigned to a secret-looking name is a real hardcoded secret. */
+export function isHardcodedSecretValue(value: string): boolean {
+  if (value.length < 8 || /\s/.test(value)) return false;
+  if (isPlaceholderValue(value) || looksLikeIdentifierOrWord(value)) return false;
+  if (SECRET_PATTERNS.some((pattern) => new RegExp(pattern.regex.source).test(value))) return false;
+  if (/^AIza[0-9A-Za-z_-]{35}$/.test(value)) return false;
+  return shannonEntropy(value) >= 3;
+}
+
+const vp016: Rule = {
+  id: "VP016",
+  title: "Hardcoded password or secret in a variable",
+  severity: "high",
+  category: "secrets",
+  summary: "A variable called password, secret, api_key or similar holds a real-looking value in your code.",
+  why:
+    "A password or secret written into code is readable by everyone who can open the file, in the repo, in " +
+    "your build output and in git history forever. Attackers search public repos for names like password " +
+    "and api_key because they are so often followed by a real value.",
+  fix: [
+    "Read the value from an env variable instead, and rotate the one you committed.",
+    "",
+    "1. Create a new password or secret in whatever it protects, and retire the old one.",
+    "2. Put it in .env.local (and your host's env settings), never in code:",
+    "     DB_PASSWORD=the-new-value",
+    "3. Read it in server code:",
+    "     const password = process.env.DB_PASSWORD;",
+    "4. Fail early when it is missing, so a forgotten setting is obvious:",
+    '     if (!password) throw new Error("DB_PASSWORD is not set");',
+    "5. Keep a .env.example with the names and empty values for your teammates.",
+  ].join("\n"),
+  docs: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+  check(ctx) {
+    const findings: Finding[] = [];
+    for (const file of secretFiles(ctx)) {
+      const rel = file.relPath;
+      const ext = extname(rel).toLowerCase();
+      if (isEnvFile(rel) || isExampleFile(rel) || [".md", ".mdx", ".txt"].includes(ext)) continue;
+      if (rel.split("/").some((dir) => LOCALE_DIRS.has(dir.toLowerCase()))) continue;
+      if (/(?:^|\/)package(?:-lock)?\.json$|tsconfig[^/]*\.json$/.test(rel)) continue;
+      const raw = ctx.readFile(rel);
+      if (!raw) continue;
+      const text = unescapeJsonQuotes(rel, raw);
+      const index = new LineIndex(text);
+      const lines = new Set<number>();
+
+      const report = (offset: number, name: string, value: string): void => {
+        const { line, column } = index.position(offset);
+        if (lines.has(line)) return;
+        const lineText = index.lineText(line);
+        if (/^\s*(?:\/\/|#|\*|\/\*|--|<!--)/.test(lineText)) return;
+        lines.add(line);
+        const adjusted = adjustForDocs(rel, "high", `Hardcoded value for "${name}" in this file`);
+        findings.push({
+          ruleId: "VP016",
+          severity: adjusted.severity,
+          file: rel,
+          line,
+          column,
+          message: adjusted.message,
+          snippet: makeSnippet(maskIn(lineText, value), column),
+        });
+      };
+
+      for (const match of matchAll(QUOTED_ASSIGNMENT, text)) {
+        const name = match[2] ?? "";
+        const value = match[4] ?? "";
+        if (BENIGN_NAME_SUFFIX.test(name)) continue;
+        if (!isHardcodedSecretValue(value)) continue;
+        report(match.index, name, value);
+      }
+
+      const bareOk = BARE_ASSIGNMENT_EXTS.has(ext) || /^(?:dockerfile|containerfile)/i.test(basename(rel));
+      if (bareOk) {
+        for (const match of matchAll(BARE_ASSIGNMENT, text)) {
+          const name = match[1] ?? "";
+          const value = match[2] ?? "";
+          if (BENIGN_NAME_SUFFIX.test(name)) continue;
+          if (!isHardcodedSecretValue(value)) continue;
+          report(match.index, name, value);
+        }
+      }
+    }
+    return findings;
+  },
+};
+
+export const secretRules: Rule[] = [vp001, vp002, vp003, vp014, vp015, vp016];

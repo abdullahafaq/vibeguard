@@ -3,11 +3,16 @@ import type { ScanResult, Severity } from "../types.js";
 import { VERSION } from "../version.js";
 import {
   countBySeverity,
+  describeSkipped,
   firstLine,
   firstSentence,
   formatCounts,
   groupFindings,
+  INCOMPLETE_ADVICE,
+  incompleteHeadline,
   location,
+  MAX_SKIPPED_SHOWN,
+  skippedFiles,
   verdict,
 } from "./summary.js";
 
@@ -106,7 +111,25 @@ export function renderText(result: ScanResult, options: TextReportOptions): stri
     out.push("");
   }
 
+  const skipped = skippedFiles(result);
+  const warning = (): string[] => {
+    if (skipped.length === 0) return [];
+    const lines = [`  ${c.bold(c.yellow(`⚠ ${incompleteHeadline(skipped.length)}`))}`];
+    for (const file of skipped.slice(0, MAX_SKIPPED_SHOWN)) lines.push(`    ${describeSkipped(file)}`);
+    if (skipped.length > MAX_SKIPPED_SHOWN) {
+      lines.push(
+        c.dim(`    ...and ${skipped.length - MAX_SKIPPED_SHOWN} more (use --format json to see them all)`),
+      );
+    }
+    lines.push(c.yellow(`  ${INCOMPLETE_ADVICE}`), "");
+    return lines;
+  };
+
   if (result.findings.length === 0) {
+    if (skipped.length > 0) {
+      out.push(`  No issues found in the ${files} that were checked.`, "", ...warning());
+      return `${out.join("\n")}\n`;
+    }
     out.push(`  ${c.green("✔")} No issues found in ${files}. Nice.`);
     if (!quiet) {
       out.push(c.dim("  A clean scan is a good sign, not a full security review."));
@@ -144,6 +167,7 @@ export function renderText(result: ScanResult, options: TextReportOptions): stri
     out.push("");
   }
 
+  out.push(...warning());
   if (!quiet) out.push(c.dim(`  ${"─".repeat(42)}`));
   const countLine = formatCounts(counts);
   out.push(`  ${c.bold(countLine)}   in ${files} (${formatDuration(result.durationMs)})`);

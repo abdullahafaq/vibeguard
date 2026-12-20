@@ -42,6 +42,7 @@ export function isGitRepo(cwd: string): boolean {
 export function createGitHelpers(root: string): GitHelpers {
   const repo = isGitRepo(root);
   let tracked: Set<string> | null | undefined;
+  let top: string | null | undefined;
 
   const loadTracked = (): Set<string> | null => {
     if (tracked !== undefined) return tracked;
@@ -53,6 +54,15 @@ export function createGitHelpers(root: string): GitHelpers {
 
   return {
     isRepo: () => repo,
+    topLevel(): string | null {
+      if (!repo) return null;
+      if (top === undefined) {
+        const result = runGit(root, ["rev-parse", "--show-toplevel"]);
+        const out = result?.stdout.trim();
+        top = out ? out : null;
+      }
+      return top;
+    },
     isTracked(relPath: string): boolean | null {
       if (!repo) return null;
       const set = loadTracked();

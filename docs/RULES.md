@@ -2,7 +2,7 @@
 
 Every check vibepatrol runs, what it looks for, why you should care and how to fix it.
 
-Rule ids (`VP001` to `VP014`) are stable. They will not be renamed or reused, so it is safe to put them in scripts and CI config.
+Rule ids (`VP001` to `VP018`) are stable. They will not be renamed or reused, so it is safe to put them in scripts and CI config.
 
 You can also read any of these from your terminal:
 
@@ -29,6 +29,10 @@ npx vibepatrol rules
 | [VP012](#vp012-weak-or-hardcoded-auth-secret) | high | Weak or hardcoded auth secret |
 | [VP013](#vp013-debug-mode-left-on) | medium | Debug mode left on |
 | [VP014](#vp014-private-key-or-credentials-file-in-the-project) | critical | Private key or credentials file in the project |
+| [VP015](#vp015-database-password-hardcoded-in-a-connection-string) | high | Database password hardcoded in a connection string |
+| [VP016](#vp016-hardcoded-password-or-secret-in-a-variable) | high | Hardcoded password or secret in a variable |
+| [VP017](#vp017-supabase-policy-that-lets-everyone-in) | high | Supabase policy that lets everyone in |
+| [VP018](#vp018-orm-table-without-row-level-security) | medium | ORM table without Row Level Security |
 
 ## Severity levels
 
@@ -807,3 +811,126 @@ const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 ### How to silence
 
 Add the file to `.gitignore` (that's the fix). For a deliberately fake test certificate, add it to `.vibepatrolignore`.
+
+## VP015: Database password hardcoded in a connection string
+
+**Severity** high · **Category** secrets
+
+### What it catches
+
+A database URL with the username and password written into it, in code or config: `postgres://user:password@host/db`, and the same shape for MySQL, MongoDB and similar. Placeholder values and example files are skipped.
+
+### Why it matters
+
+A URL like that hands over full access to your database to anyone who can read the file. If it is on GitHub or in a browser bundle, bots find it quickly and copy or wipe your data. The password also stays in git history after you delete the line.
+
+### How to fix
+
+1. Change the database password in your provider's dashboard.
+2. Put the new URL in `.env.local` or your host's environment settings.
+3. Read it in server code only.
+4. Make sure `.env` files are in `.gitignore` (see [VP003](#vp003-env-file-can-end-up-on-github)).
+5. If the old URL was ever pushed, treat it as leaked: [I leaked a key, what now?](I-LEAKED-A-KEY.md)
+
+```ts
+// before
+const db = new Pool({ connectionString: "postgres://app:hunter2@db.example.com/app" });
+
+// after
+const db = new Pool({ connectionString: process.env.DATABASE_URL });
+```
+
+### How to silence
+
+Add the file to `.vibepatrolignore`, or skip the rule with `--ignore VP015`.
+
+## VP016: Hardcoded password or secret in a variable
+
+**Severity** high · **Category** secrets
+
+### What it catches
+
+A variable called `password`, `secret`, `api_key` or similar that holds a real-looking value written into the code. Obvious placeholders and values read from the environment are not flagged.
+
+### Why it matters
+
+A password written into code is readable by everyone who can open the file: in the repo, in your build output and in git history. Attackers search public repos for names like `password` and `api_key` because they are so often followed by a real value.
+
+### How to fix
+
+1. Create a new password or secret in whatever it protects, and retire the old one.
+2. Put it in `.env.local` and your host's env settings, never in code.
+3. Read it in server code, and fail early when it is missing.
+4. Keep a `.env.example` with the names and empty values for your teammates.
+
+```ts
+// before
+const password = "correct-horse-battery-staple";
+
+// after
+const password = process.env.DB_PASSWORD;
+if (!password) throw new Error("DB_PASSWORD is not set");
+```
+
+### How to silence
+
+Add the file to `.vibepatrolignore`, or skip the rule with `--ignore VP016`.
+
+## VP017: Supabase policy that lets everyone in
+
+**Severity** high · **Category** database
+
+### What it catches
+
+A Row Level Security policy in a SQL migration with `USING (true)` or `WITH CHECK (true)`, which checks nothing. Matches in documentation and example files are reported at a lower severity.
+
+### Why it matters
+
+Turning on Row Level Security does not protect a table by itself. A policy with `USING (true)` tells Postgres that every row is allowed for every caller, so the anon key, which is public, can read or change everything. It looks safe in the dashboard because the RLS badge is on.
+
+### How to fix
+
+1. Let each signed-in user reach only their own rows.
+2. For data that really is public, make it read-only (`for select using (true)`) and keep writes behind an ownership check.
+3. Drop the open policy.
+4. Test it: call the API with only the anon key and make sure you cannot see or change other rows.
+
+```sql
+-- before
+create policy "open" on public.todos for all using (true);
+
+-- after
+create policy "own rows" on public.todos
+  for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+
+### How to silence
+
+Add the file to `.vibepatrolignore`, or skip the rule with `--ignore VP017`.
+
+## VP018: ORM table without Row Level Security
+
+**Severity** medium · **Category** database
+
+### What it catches
+
+A Drizzle or Prisma table in a Supabase project with no SQL migration that turns on Row Level Security. Tables that have SQL migrations are handled by [VP005](#vp005-supabase-table-without-row-level-security).
+
+### Why it matters
+
+ORMs create tables without Row Level Security, and Supabase exposes every table in the `public` schema through its API. If the table is never given RLS, anyone with your project URL and the public anon key can read or change it directly, even though your app only ever reaches it through the ORM.
+
+### How to fix
+
+Add a SQL migration (Drizzle: `drizzle-kit generate --custom`, Prisma: `prisma migrate dev --create-only`):
+
+```sql
+alter table public."Post" enable row level security;
+```
+
+With RLS on and no policies, the public API sees nothing, and your ORM keeps working because it connects as a database role that skips RLS. Add policies only for what browsers should do through the Supabase client. Drizzle users can also declare it in code with `.enableRLS()`.
+
+### How to silence
+
+Add the file to `.vibepatrolignore`, or skip the rule with `--ignore VP018`.

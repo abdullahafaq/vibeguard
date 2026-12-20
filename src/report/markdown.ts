@@ -1,6 +1,16 @@
 import { getRule } from "../rules/index.js";
 import type { ScanResult } from "../types.js";
-import { countBySeverity, formatCounts, location, verdict } from "./summary.js";
+import {
+  countBySeverity,
+  describeSkipped,
+  formatCounts,
+  INCOMPLETE_ADVICE,
+  incompleteHeadline,
+  location,
+  MAX_SKIPPED_SHOWN,
+  skippedFiles,
+  verdict,
+} from "./summary.js";
 
 /** Escape text for a Markdown table cell. */
 function cell(text: string): string {
@@ -20,13 +30,30 @@ export function renderMarkdown(result: ScanResult): string {
   const files = `${result.filesScanned} ${result.filesScanned === 1 ? "file" : "files"}`;
   const out: string[] = ["## vibepatrol report", ""];
 
+  const skipped = skippedFiles(result);
+  const warning = (): string[] => {
+    if (skipped.length === 0) return [];
+    const lines = [`> **Warning: ${incompleteHeadline(skipped.length)}**`, ">"];
+    for (const file of skipped.slice(0, MAX_SKIPPED_SHOWN)) lines.push(`> - ${cell(describeSkipped(file))}`);
+    if (skipped.length > MAX_SKIPPED_SHOWN) {
+      lines.push(`> - ...and ${skipped.length - MAX_SKIPPED_SHOWN} more`);
+    }
+    lines.push(">", `> ${INCOMPLETE_ADVICE}`, "");
+    return lines;
+  };
+
   if (result.findings.length === 0) {
+    if (skipped.length > 0) {
+      out.push(`No issues found in the ${files} that were checked.`, "", ...warning());
+      return `${out.join("\n")}\n`;
+    }
     out.push(`No issues found in ${files}.`, "");
     out.push("A clean scan is a good sign, not a full security review.", "");
     return `${out.join("\n")}\n`;
   }
 
   out.push(`**${formatCounts(counts)}** in ${files}. ${verdict(counts)}`, "");
+  out.push(...warning());
   out.push("| Severity | Rule | Where | What vibepatrol found |");
   out.push("| --- | --- | --- | --- |");
   for (const f of result.findings) {

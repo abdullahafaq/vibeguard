@@ -1,7 +1,7 @@
 import { getRule } from "../rules/index.js";
-import type { ScanResult, Severity } from "../types.js";
+import type { ScanResult, Severity, SkippedFile } from "../types.js";
 import { VERSION } from "../version.js";
-import { countBySeverity } from "./summary.js";
+import { countBySeverity, skippedFiles } from "./summary.js";
 
 export interface JsonFinding {
   ruleId: string;
@@ -12,7 +12,10 @@ export interface JsonFinding {
   column: number | null;
   message: string;
   snippet: string | null;
+  why: string | null;
+  fix: string | null;
   docs: string | null;
+  fingerprint: string | null;
 }
 
 export interface JsonReport {
@@ -22,6 +25,10 @@ export interface JsonReport {
   filesScanned: number;
   durationMs: number;
   summary: Record<Severity, number> & { total: number };
+  /** False when some files could not be fully checked, so a clean result is not an all-clear. */
+  complete: boolean;
+  /** Files that could not be fully checked. Empty when the scan covered everything. */
+  skipped: SkippedFile[];
   findings: JsonFinding[];
 }
 
@@ -41,6 +48,8 @@ export function toJsonReport(result: ScanResult): JsonReport {
       low: counts.low,
       total: counts.total,
     },
+    complete: skippedFiles(result).length === 0,
+    skipped: skippedFiles(result).map((s) => ({ ...s })),
     findings: result.findings.map((f) => {
       const rule = getRule(f.ruleId);
       return {
@@ -52,7 +61,10 @@ export function toJsonReport(result: ScanResult): JsonReport {
         column: f.column ?? null,
         message: f.message,
         snippet: f.snippet ?? null,
+        why: rule?.why ?? null,
+        fix: rule?.fix ?? null,
         docs: rule?.docs ?? null,
+        fingerprint: f.fingerprint ?? null,
       };
     }),
   };

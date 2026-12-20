@@ -1,10 +1,27 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Io, main, WORKFLOW_YAML } from "../src/cli.js";
 import { ALL_RULES } from "../src/rules/index.js";
+import type { ScanResult, SkippedFile } from "../src/types.js";
 import { VERSION } from "../src/version.js";
 import { makeProject } from "./helpers.js";
+
+// Lets a test force the scanner to report skipped files without needing a 20 MB fixture.
+const forced = vi.hoisted(() => ({ skipped: [] as SkippedFile[] }));
+vi.mock("../src/scan.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/scan.js")>();
+  return {
+    ...actual,
+    scan: async (...args: Parameters<typeof actual.scan>): Promise<ScanResult> => {
+      const result = await actual.scan(...args);
+      return forced.skipped.length > 0 ? { ...result, skipped: forced.skipped } : result;
+    },
+  };
+});
+afterEach(() => {
+  forced.skipped = [];
+});
 
 const ESC = String.fromCharCode(27);
 
@@ -192,5 +209,93 @@ describe("init", () => {
     expect(out.code).toBe(EXIT_OK);
     expect(out.stdout).toContain("already exists");
     expect(readFileSync(join(root, ".github/workflows/vibepatrol.yml"), "utf8")).toBe("name: mine\n");
+  });
+});
+
+describe("init husky hint", () => {
+  it("appends to the hook instead of overwriting it", async () => {
+    const out = await run(["init"], cleanProject());
+    expect(out.stdout).toContain(">> .husky/pre-commit");
+    expect(out.stdout).not.toMatch(/[^>]> \.husky\/pre-commit/);
+  });
+
+  it("notices an existing hook", async () => {
+    const root = makeProject({ ".husky/pre-commit": "npm test\n" });
+    const out = await run(["init"], root);
+    expect(out.stdout).toContain("you already have .husky/pre-commit");
+    expect(readFileSync(join(root, ".husky/pre-commit"), "utf8")).toBe("npm test\n");
+  });
+});
+
+describe("--output safety", () => {
+  it("refuses to overwrite an existing file without --force", async () => {
+    const root = makeProject({ "index.js": "1;\n", "report.json": "keep me\n" });
+    const out = await run(["-f", "json", "-o", "report.json"], root);
+    expect(out.code).toBe(EXIT_ERROR);
+    expect(out.stderr).toContain("already exists");
+    expect(out.stderr).toContain("--force");
+    expect(readFileSync(join(root, "report.json"), "utf8")).toBe("keep me\n");
+  });
+
+  it("overwrites with --force", async () => {
+    const root = makeProject({ "index.js": "1;\n", "report.json": "old\n" });
+    const out = await run(["-f", "json", "-o", "report.json", "--force"], root);
+    expect(out.code).toBe(EXIT_OK);
+    expect(JSON.parse(readFileSync(join(root, "report.json"), "utf8")).tool).toBe("vibepatrol");
+  });
+
+  it("creates a new file without --force", async () => {
+    const root = cleanProject();
+    await run(["-f", "json", "-o", "new.json"], root);
+    expect(existsSync(join(root, "new.json"))).toBe(true);
+  });
+});
+
+describe("skipped files", () => {
+  const skipped: SkippedFile[] = [{ file: "big.sql", reason: "too-large", size: 30_000_000 }];
+
+  it("never prints an all-clear when files were skipped", async () => {
+    forced.skipped = skipped;
+    const out = await run([], cleanProject());
+    expect(out.stdout).not.toContain("Nice");
+    expect(out.stdout).toContain("Scan incomplete");
+    expect(out.stdout).toContain("big.sql");
+    expect(out.code).toBe(EXIT_OK);
+  });
+
+  it("--fail-on-skipped exits 1 when something was skipped, even with --fail-on none", async () => {
+    forced.skipped = skipped;
+    expect((await run(["--fail-on-skipped", "--fail-on", "none"], cleanProject())).code).toBe(EXIT_FINDINGS);
+  });
+
+  it("--fail-on-skipped exits 0 when nothing was skipped", async () => {
+    expect((await run(["--fail-on-skipped"], cleanProject())).code).toBe(EXIT_OK);
+  });
+
+  it("includes the list in json and warns on stderr", async () => {
+    forced.skipped = skipped;
+    const out = await run(["-f", "json"], cleanProject());
+    expect(JSON.parse(out.stdout).skipped).toEqual(skipped);
+    expect(out.stderr).toContain("not fully checked");
+  });
+
+  it("help documents the new flags", async () => {
+    const out = await run(["--help"], cleanProject());
+    expect(out.stdout).toContain("--fail-on-skipped");
+    expect(out.stdout).toContain("--force");
+  });
+});
+
+describe("the Action is pinned to this release", () => {
+  it("action.yml uses the exact version from package.json and never @latest", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    };
+    const action = readFileSync(new URL("../action.yml", import.meta.url), "utf8");
+    const pins = [...action.matchAll(/vibepatrol@([^\s"]+)/g)].map((m) => m[1]);
+    expect(pins.length).toBeGreaterThan(0);
+    for (const pin of pins) expect(pin).toBe(pkg.version);
+    expect(action).not.toContain("@latest");
+    expect(action).toContain("fail-on-skipped");
   });
 });

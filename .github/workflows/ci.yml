@@ -14,18 +14,22 @@ concurrency:
 
 jobs:
   test:
-    name: Node ${{ matrix.node }}
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22, 26]
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node ${{ matrix.node }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -45,6 +49,32 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The version pinned in action.yml must match package.json, or the Action runs the wrong release.
+      - name: Check the Action pins this version
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const pins = [...fs.readFileSync("action.yml", "utf8").matchAll(/vibepatrol@([0-9][^\s"]*)/g)].map((m) => m[1]);
+            const bad = pins.filter((v) => v !== pkg);
+            if (pins.length === 0 || bad.length > 0) {
+              console.error("action.yml pins vibepatrol@" + (bad[0] ?? "(nothing)") + " but package.json is " + pkg);
+              process.exit(1);
+            }
+          '
+
+      # vibepatrol scans a sample folder with the built CLI. The safe sample must pass cleanly and the
+      # vulnerable one must fail, so a scanner that quietly stops finding things is caught here.
+      - name: Self-scan the safe sample
+        run: node dist/cli.js test/fixtures/safe --fail-on low --fail-on-skipped
+
+      - name: Self-scan the vulnerable sample (must fail)
+        run: |
+          if node dist/cli.js test/fixtures/vulnerable --fail-on high --no-color > /dev/null; then
+            echo "The vulnerable sample passed, so the scanner missed everything." >&2
+            exit 1
+          fi
+
       # vibepatrol scans its own repo. If this fails, we shipped something we tell other people not to.
       - name: Dogfood
-        run: node dist/cli.js . --fail-on critical
+        run: node dist/cli.js . --fail-on critical --fail-on-skipped

@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "drizzle-orm": "^0.30.0",
+    "pg": "^8.0.0"
+  }
+}

@@ -1,4 +1,4 @@
-import type { Finding, Severity } from "../types.js";
+import type { Finding, ScanResult, Severity, SkippedFile, SkipReason } from "../types.js";
 import { SEVERITIES, SEVERITY_RANK } from "../types.js";
 
 export type SeverityCounts = Record<Severity, number> & { total: number };
@@ -62,3 +62,37 @@ export function firstSentence(text: string): string {
 export function firstLine(text: string): string {
   return (text.split("\n")[0] ?? text).trim();
 }
+
+/** The files a scan could not fully check. Never undefined, so reports can rely on it. */
+export function skippedFiles(result: Pick<ScanResult, "skipped">): readonly SkippedFile[] {
+  return result.skipped ?? [];
+}
+
+const SKIP_TEXT: Record<SkipReason, string> = {
+  "too-large": "over 20 MB, so it was not checked",
+  unreadable: "could not be read",
+  "unsupported-encoding": "unsupported text encoding",
+  binary: "binary file, so it was not checked",
+};
+
+/** Plain-English reason a file was skipped. */
+export function skipReasonText(reason: SkipReason): string {
+  return SKIP_TEXT[reason] ?? reason;
+}
+
+/** "src/big.sql: over 20 MB, so it was not checked" */
+export function describeSkipped(file: SkippedFile): string {
+  return `${file.file}: ${skipReasonText(file.reason)}`;
+}
+
+/** Most skipped files listed before we say "and N more". */
+export const MAX_SKIPPED_SHOWN = 25;
+
+/** The headline of the incomplete-scan warning. */
+export function incompleteHeadline(count: number): string {
+  return `Scan incomplete: ${count} ${count === 1 ? "file" : "files"} could not be fully checked.`;
+}
+
+/** The sentence that stops anyone reading a partial scan as an all-clear. */
+export const INCOMPLETE_ADVICE =
+  "This is not an all-clear. Fix or exclude these files, then scan again. Use --fail-on-skipped to fail a CI job when this happens.";

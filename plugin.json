@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "vibepatrol",
+  "version": "0.2.0",
+  "description": "A safety check for apps you built with AI. An offline scanner for leaked keys, open Supabase and Firebase rules and other costly mistakes, with an Agent Skill that scans, fixes critical and high findings one at a time, and rotates leaked keys first.",
+  "author": {
+    "name": "Abdullah Afaq",
+    "url": "https://github.com/abdullahafaq"
+  },
+  "homepage": "https://github.com/abdullahafaq/vibepatrol",
+  "repository": "https://github.com/abdullahafaq/vibepatrol",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "scanner",
+    "secrets",
+    "supabase",
+    "firebase",
+    "row-level-security",
+    "vibe-coding",
+    "skills"
+  ]
+}

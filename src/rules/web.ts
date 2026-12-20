@@ -10,6 +10,7 @@ import {
   LineIndex,
   makeSnippet,
   matchAll,
+  withoutJsComments,
 } from "./util.js";
 
 /** Collects findings for one file, at most one per rule per line. */
@@ -95,9 +96,10 @@ const vp008: Rule = {
     for (const file of codeFiles(ctx)) {
       // YAML here is mostly CI config and issue templates, which often quote CORS examples.
       if ([".yml", ".yaml", ".md"].includes(extname(file.relPath).toLowerCase())) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP008", file.relPath, index, findings);
       const withCredentials = CREDENTIALS.test(text);
       for (const { regex, message } of CORS_PATTERNS) {
@@ -124,12 +126,82 @@ const SQL_SHAPE =
 
 /** `.query(`, `.execute(`, `.raw(`, `sql.unsafe(`, Prisma's `$queryRawUnsafe(` and `$executeRawUnsafe(` followed by a template literal. */
 const CALL_WITH_TEMPLATE =
-  /(?:\.(?:query|execute|raw|unsafe)|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(\s*`((?:[^`\\]|\\.)*)`/g;
+  /(?:\.(?:query|execute|raw|unsafe|all|run|get|exec|prepare|each)|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(\s*`((?:[^`\\]|\\.)*)`/g;
 /** `"SELECT ... " + userInput` */
 const CONCAT = /(["'])((?:select|insert|update|delete)\b(?:(?!\1)[^\\\n]|\\.)*)\1\s*\+/gi;
 /** Python: `execute(f"SELECT ... {x}")`, `execute("..." % x)`, `execute("...".format(x))`. */
 const PY_FSTRING = /\bexecute(?:many)?\s*\(\s*f(["']{1,3})([\s\S]*?)\1/g;
 const PY_FORMAT = /\bexecute(?:many)?\s*\(\s*(["'])((?:(?!\1)[^\\\n]|\\.)*)\1\s*(?:%|\.format\s*\()/g;
+
+/** `const sql = \`select ... ${x}\`` or `const sql = "select ..." + x`, remembered by variable name. */
+const SQL_DECL = /\b(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?=[`"'])/g;
+const SQL_APPEND = /\b(\w+)\s*\+=\s*(?!["'`][^"'`$\n]*["'`]\s*;?\s*$)([^;\n]+)/gm;
+const SQL_RUNNERS = String.raw`(?:\.(?:query|execute|all|run|get|raw|unsafe|exec|prepare|each)|\$queryRawUnsafe|\$executeRawUnsafe)`;
+const PY_SQL_DECL =
+  /^[ \t]*(\w+)\s*=\s*(?:f(["']{1,3})([\s\S]*?)\2|(["'])((?:(?!\4)[^\\\n])*)\4\s*(?:%|\.format\s*\())/gm;
+/** Interpolations that only build a list of placeholders are not injection. */
+const PLACEHOLDER_INTERPOLATION = /placeholder|\.map\(|\.join\(|^\s*\d+\s*$/i;
+
+/** Read a JS string or template literal that starts at `start` (a quote or backtick). Returns its body and end. */
+function readJsString(text: string, start: number): { body: string; end: number } | null {
+  const quote = text[start] as string;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i] as string;
+    if (ch === "\\") i++;
+    else if (ch === quote) return { body: text.slice(start + 1, i), end: i + 1 };
+    else if (ch === "\n" && quote !== "`") return null;
+  }
+  return null;
+}
+
+/** True if any `${...}` in a template body is something other than a list of placeholders. */
+function hasRiskyInterpolation(body: string): boolean {
+  const parts = body.match(/\$\{[^}]*\}/g) ?? [];
+  return parts.some((part) => !PLACEHOLDER_INTERPOLATION.test(part.slice(2, -1)));
+}
+
+/** Find SQL assembled in a variable that is later handed to a query function. */
+function sqlVariables(text: string, ext: string): { name: string; offset: number; how: string }[] {
+  const found: { name: string; offset: number; how: string }[] = [];
+  if (ext === ".py") {
+    for (const match of matchAll(PY_SQL_DECL, text)) {
+      const body = match[3] ?? match[5] ?? "";
+      if (!SQL_SHAPE.test(body)) continue;
+      if (match[3] !== undefined && !/\{[^}]+\}/.test(body)) continue;
+      found.push({ name: match[1] ?? "", offset: match.index, how: "an f-string, % or .format()" });
+    }
+    return found;
+  }
+  const literalSql = new Map<string, number>();
+  for (const match of matchAll(SQL_DECL, text)) {
+    const start = match.index + match[0].length;
+    const str = readJsString(text, start);
+    if (!str || !SQL_SHAPE.test(str.body)) continue;
+    const name = match[1] ?? "";
+    const quote = text[start] as string;
+    const rest = text.slice(str.end, str.end + 40);
+    if (quote === "`") {
+      if (hasRiskyInterpolation(str.body))
+        found.push({ name, offset: match.index, how: "a template string" });
+      else literalSql.set(name, match.index);
+    } else if (/^\s*\+/.test(rest)) {
+      found.push({ name, offset: match.index, how: "+" });
+    } else {
+      literalSql.set(name, match.index);
+    }
+  }
+  // `sql += " and id = " + id` on a variable that holds SQL.
+  for (const match of matchAll(SQL_APPEND, text)) {
+    const name = match[1] ?? "";
+    const at = literalSql.get(name);
+    if (at === undefined) continue;
+    const tail = match[2] ?? "";
+    if (/\$\{/.test(tail) ? hasRiskyInterpolation(tail) : /\+|[A-Za-z_$][\w$.]*\s*$/.test(tail)) {
+      found.push({ name, offset: at, how: "+=" });
+    }
+  }
+  return found;
+}
 
 const vp009: Rule = {
   id: "VP009",
@@ -157,9 +229,10 @@ const vp009: Rule = {
     for (const file of codeFiles(ctx)) {
       const ext = extname(file.relPath).toLowerCase();
       if (ext === ".sql" || ext === ".json" || ext === ".md") continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP009", file.relPath, index, findings);
 
       for (const match of matchAll(CALL_WITH_TEMPLATE, text)) {
@@ -172,6 +245,11 @@ const vp009: Rule = {
         if (SQL_SHAPE.test(match[2] ?? "")) {
           add(match.index, "high", "SQL query built by joining strings with +");
         }
+      }
+      for (const variable of sqlVariables(text, ext)) {
+        const runner = new RegExp(String.raw`${SQL_RUNNERS}\s*\(\s*${variable.name}\b`);
+        if (!runner.test(text)) continue;
+        add(variable.offset, "high", `SQL query built in "${variable.name}" by gluing in values, then run`);
       }
       if (ext === ".py") {
         for (const match of matchAll(PY_FSTRING, text)) {
@@ -201,6 +279,8 @@ const DANGEROUS_HTML = /dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:\s*([^
 const INNER_HTML = /\.(innerHTML|outerHTML)\s*=(?!=)\s*([^;\n]*)/g;
 const V_HTML = /\bv-html\s*=\s*["']([^"']*)["']/g;
 const SANITISED = /sanitize|sanitise|purify|escape/i;
+const INSERT_ADJACENT = /\.insertAdjacentHTML\s*\(/g;
+const DOCUMENT_WRITE = /\bdocument\.write(?:ln)?\s*\(/g;
 
 const vp010: Rule = {
   id: "VP010",
@@ -227,9 +307,10 @@ const vp010: Rule = {
     for (const file of codeFiles(ctx)) {
       const ext = extname(file.relPath).toLowerCase();
       if ([".json", ".yml", ".yaml", ".toml", ".sql", ".xml"].includes(ext)) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP010", file.relPath, index, findings);
 
       for (const match of matchAll(EVAL_CALL, text)) {
@@ -250,6 +331,16 @@ const vp010: Rule = {
         const value = (match[2] ?? "").trim();
         if (!value || isStringLiteral(value) || SANITISED.test(value)) continue;
         add(match.index, "medium", `${match[1]} is set from a value that is not sanitised`);
+      }
+      for (const match of matchAll(INSERT_ADJACENT, text)) {
+        const arg = callArgs(text, match.index + match[0].length - 1)?.[1]?.text ?? "";
+        if (!arg || isStringLiteral(arg) || SANITISED.test(arg)) continue;
+        add(match.index, "medium", "insertAdjacentHTML inserts HTML that is not sanitised");
+      }
+      for (const match of matchAll(DOCUMENT_WRITE, text)) {
+        const arg = callArgs(text, match.index + match[0].length - 1)?.[0]?.text ?? "";
+        if (!arg || isStringLiteral(arg) || SANITISED.test(arg)) continue;
+        add(match.index, "medium", "document.write writes a value that is not a fixed string");
       }
       if (ext === ".vue" || ext === ".html" || ext === ".htm") {
         for (const match of matchAll(V_HTML, text)) {
@@ -285,10 +376,27 @@ const WEAK_SECRETS = new Set([
 
 const JWT_CALL = /\bjwt\.(?:sign|verify|encode|decode)\s*\(/g;
 const JOSE_LITERAL = /\bnew\s+TextEncoder\s*\(\s*\)\s*\.encode\s*\(\s*(["'`])((?:(?!\1)[^\\\n$])+)\1\s*\)/g;
+const JOSE_IDENT = /\bnew\s+TextEncoder\s*\(\s*\)\s*\.encode\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
 const SESSION_SECRET =
   /\bsecret\s*:\s*(["'])(secret|changeme|keyboard cat|mysecret|password|123456|supersecret)\1/gi;
 const ENV_AUTH_SECRET =
   /^\s*(?:export\s+)?(NEXTAUTH_SECRET|AUTH_SECRET|JWT_SECRET|SESSION_SECRET)\s*=\s*(.*)$/gm;
+
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+/** The text of a string constant declared in this file (`const SECRET = "..."`), or null. */
+export function constantString(text: string, name: string, python = false): string | null {
+  const escaped = name.replace(/[$]/g, "\\$");
+  const re = python
+    ? new RegExp(
+        String.raw`^[ \t]*${escaped}\s*(?::[^=\n]+)?=\s*(["'])((?:(?!\1)[^\\\n])+)\1[ \t]*(?:#.*)?$`,
+        "m",
+      )
+    : new RegExp(
+        String.raw`\b(?:const|let|var)\s+${escaped}\s*(?::[^=\n]+)?=\s*(["'\x60])((?:(?!\1)[^\\\n$])+)\1`,
+      );
+  return re.exec(text)?.[2] ?? null;
+}
 
 /** True when a secret value is too short or on the list of well-known defaults. */
 export function isWeakSecret(value: string): boolean {
@@ -318,32 +426,56 @@ const vp012: Rule = {
   check(ctx) {
     const findings: Finding[] = [];
     for (const file of codeFiles(ctx)) {
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP012", file.relPath, index, findings);
       const snippetWithout = (offset: number, secret: string): string => {
         const { line, column } = index.position(offset);
         return makeSnippet(maskIn(index.lineText(line), secret), column);
       };
 
+      const python = extname(file.relPath).toLowerCase() === ".py";
       for (const match of matchAll(JWT_CALL, text)) {
         const secretArg = callArgs(text, match.index + match[0].length - 1)?.[1];
-        if (!secretArg || !isStringLiteral(secretArg.text)) continue;
-        const secret = secretArg.text.slice(1, -1);
-        if (!secret) continue;
-        add(
-          secretArg.offset,
-          "high",
-          "JWT secret is a hardcoded string",
-          snippetWithout(secretArg.offset, secret),
-        );
+        if (!secretArg) continue;
+        if (isStringLiteral(secretArg.text)) {
+          const secret = secretArg.text.slice(1, -1);
+          if (!secret) continue;
+          add(
+            secretArg.offset,
+            "high",
+            "JWT secret is a hardcoded string",
+            snippetWithout(secretArg.offset, secret),
+          );
+        } else if (IDENTIFIER.test(secretArg.text)) {
+          const secret = constantString(text, secretArg.text, python);
+          if (!secret) continue;
+          add(
+            secretArg.offset,
+            "high",
+            `JWT secret is stored in the constant ${secretArg.text} in this file`,
+            snippetWithout(secretArg.offset, secret),
+          );
+        }
       }
       const usesJose = /from\s+["']jose["']|require\(\s*["']jose["']\s*\)/.test(text);
       if (usesJose) {
         for (const match of matchAll(JOSE_LITERAL, text)) {
           const secret = match[2] ?? "";
           add(match.index, "high", "JWT secret is a hardcoded string", snippetWithout(match.index, secret));
+        }
+        for (const match of matchAll(JOSE_IDENT, text)) {
+          const name = match[1] ?? "";
+          const secret = constantString(text, name);
+          if (!secret) continue;
+          add(
+            match.index,
+            "high",
+            `JWT secret is stored in the constant ${name} in this file`,
+            snippetWithout(match.index, secret),
+          );
         }
       }
       for (const match of matchAll(SESSION_SECRET, text)) {
@@ -358,9 +490,10 @@ const vp012: Rule = {
 
     for (const file of envFiles(ctx)) {
       if (isExampleFile(file.relPath)) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP012", file.relPath, index, findings);
       for (const match of matchAll(ENV_AUTH_SECRET, text)) {
         const name = match[1] ?? "";
@@ -411,9 +544,10 @@ const vp013: Rule = {
       const name = basename(file.relPath).toLowerCase();
       const ext = extname(name);
       if (ext !== ".py" && ![".js", ".ts", ".mjs", ".cjs", ".mts", ".cts"].includes(ext)) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP013", file.relPath, index, findings);
 
       if (ext === ".py") {
@@ -434,9 +568,10 @@ const vp013: Rule = {
 
     for (const file of envFiles(ctx)) {
       if (!basename(file.relPath).startsWith(".env.production")) continue;
-      const text = ctx.readFile(file.relPath);
-      if (!text) continue;
-      const index = new LineIndex(text);
+      const raw = ctx.readFile(file.relPath);
+      if (!raw) continue;
+      const text = withoutJsComments(file.relPath, raw);
+      const index = new LineIndex(raw);
       const add = collector("VP013", file.relPath, index, findings);
       for (const match of matchAll(FLASK_DEBUG_ENV, text)) {
         add(match.index, "medium", "FLASK_DEBUG is on in your production env file");

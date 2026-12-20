@@ -34,6 +34,8 @@ const vp011: Rule = {
     const hasPackageJson = existsSync(join(ctx.root, "package.json"));
     if (!ctx.git.isRepo() && !hasPackageJson) return [];
 
+    // ctx.gitignore combines the project's .gitignore files with nested ones and the ones in parent
+    // folders up to the git root, so a monorepo subfolder is judged by the rules that really apply.
     const ignore = ctx.gitignore;
     if (!ignore) {
       return [
@@ -41,7 +43,8 @@ const vp011: Rule = {
           ruleId: "VP011",
           severity: "low",
           file: ".gitignore",
-          message: "No .gitignore in the project root, so git add . will commit everything",
+          message:
+            "No .gitignore in the project or any parent folder up to the git root, so git add . will commit everything",
         },
       ];
     }

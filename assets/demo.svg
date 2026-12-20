@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="940" height="724" viewBox="0 0 940 724" role="img" aria-labelledby="t d">
   <title id="t">vibepatrol example output</title>
   <desc id="d">A terminal running npx vibepatrol. It reports two critical findings (a hardcoded Anthropic key and an OpenAI key in a VITE_ variable) and one high finding (a Supabase table without Row Level Security), each with why it matters and how to fix it.</desc>
-  <rect width="940" height="724" rx="14" fill="#0B1220"/>
-  <rect x="0.5" y="0.5" width="939" height="723" rx="13.5" fill="none" stroke="#1F2A44"/>
-  <path d="M14 0.5 H926 A13.5 13.5 0 0 1 939.5 14 V40 H0.5 V14 A13.5 13.5 0 0 1 14 0.5 Z" fill="#111A2E"/>
-  <line x1="0.5" y1="40" x2="939.5" y2="40" stroke="#1F2A44"/>
+  <rect width="940" height="724" rx="14" fill="#120d0b"/>
+  <rect x="0.5" y="0.5" width="939" height="723" rx="13.5" fill="none" stroke="#2e2119"/>
+  <path d="M14 0.5 H926 A13.5 13.5 0 0 1 939.5 14 V40 H0.5 V14 A13.5 13.5 0 0 1 14 0.5 Z" fill="#1d1511"/>
+  <line x1="0.5" y1="40" x2="939.5" y2="40" stroke="#2e2119"/>
   <circle cx="22" cy="20" r="6" fill="#FF5F57"/><circle cx="42" cy="20" r="6" fill="#FEBC2E"/><circle cx="62" cy="20" r="6" fill="#28C840"/>
   <text x="470" y="25" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#7C8799">~/projects</text>
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
     <text x="24" y="74" xml:space="preserve"><tspan fill="#64748B">$ </tspan><tspan fill="#E2E8F0">npx vibepatrol ./my-app</tspan></text>
-    <text x="24" y="116" xml:space="preserve"><tspan>  </tspan><tspan fill="#34D399" font-weight="700">vibepatrol</tspan><tspan fill="#7C8799"> 0.1.0</tspan><tspan fill="#CBD5E1">  scanning ./my-app</tspan></text>
+    <text x="24" y="116" xml:space="preserve"><tspan>  </tspan><tspan fill="#ff6a3d" font-weight="700">vibepatrol</tspan><tspan fill="#7C8799"> 0.1.0</tspan><tspan fill="#CBD5E1">  scanning ./my-app</tspan></text>
     <text x="24" y="158" xml:space="preserve"><tspan>  </tspan><tspan fill="#FF5C5C" font-weight="700">✖ CRITICAL</tspan><tspan fill="#7C8799">  VP001  </tspan><tspan fill="#F8FAFC" font-weight="700">Secret key hardcoded in code</tspan></text>
     <text x="24" y="179" xml:space="preserve"><tspan>    </tspan><tspan fill="#67E8F9">src/lib/ai.ts:4</tspan><tspan fill="#CBD5E1">   Anthropic API key in a file the browser loads</tspan></text>
     <text x="24" y="200" xml:space="preserve"><tspan fill="#94A3B8">    &gt; const ANTHROPIC_API_KEY = "sk-ant-••••••••3f2a";</tspan></text>
