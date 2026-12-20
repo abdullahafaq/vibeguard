@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem in vibeguard
+    url: https://github.com/abdullahafaq/vibeguard/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: I leaked a key, what now?
+    url: https://github.com/abdullahafaq/vibeguard/blob/main/docs/I-LEAKED-A-KEY.md
+    about: Step-by-step help for the next ten minutes. Rotate the key first.

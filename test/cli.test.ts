@@ -1,0 +1,196 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Io, main, WORKFLOW_YAML } from "../src/cli.js";
+import { ALL_RULES } from "../src/rules/index.js";
+import { VERSION } from "../src/version.js";
+import { makeProject } from "./helpers.js";
+
+const ESC = String.fromCharCode(27);
+
+interface Captured {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+async function run(args: string[], cwd: string, extra: Partial<Io> = {}): Promise<Captured> {
+  let stdout = "";
+  let stderr = "";
+  const code = await main(args, {
+    stdout: (t) => {
+      stdout += t;
+    },
+    stderr: (t) => {
+      stderr += t;
+    },
+    isTTY: false,
+    env: {},
+    cwd,
+    ...extra,
+  });
+  return { code, stdout, stderr };
+}
+
+/** A project with one high finding (VG005) and one low finding (VG011). */
+function riskyProject(): string {
+  return makeProject({
+    "package.json": "{}\n",
+    "supabase/migrations/0001.sql": "create table public.notes (id int);\n",
+  });
+}
+
+/** A project with nothing to report. */
+function cleanProject(): string {
+  return makeProject({ "index.js": "console.log('hello');\n" });
+}
+
+describe("help and version", () => {
+  it("--help prints usage and exits 0", async () => {
+    const out = await run(["--help"], cleanProject());
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("Usage");
+    expect(out.stdout).toContain("--fail-on");
+  });
+
+  it("-v prints the version", async () => {
+    const out = await run(["-v"], cleanProject());
+    expect(out.stdout).toBe(`${VERSION}\n`);
+  });
+});
+
+describe("scan exit codes", () => {
+  it("exits 0 when nothing is found", async () => {
+    const out = await run([], cleanProject());
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("No issues found");
+  });
+
+  it("exits 1 when something is at or above --fail-on (default high)", async () => {
+    const out = await run(["."], riskyProject());
+    expect(out.code).toBe(EXIT_FINDINGS);
+    expect(out.stdout).toContain("VG005");
+  });
+
+  it("respects --fail-on", async () => {
+    const root = riskyProject();
+    expect((await run(["--fail-on", "critical"], root)).code).toBe(EXIT_OK);
+    expect((await run(["--fail-on", "none"], root)).code).toBe(EXIT_OK);
+    expect((await run(["--fail-on", "low", "--ignore", "VG005"], root)).code).toBe(EXIT_FINDINGS);
+    expect((await run(["--fail-on", "medium", "--ignore", "VG005"], root)).code).toBe(EXIT_OK);
+  });
+
+  it("accepts the scan subcommand and a path", async () => {
+    const root = makeProject({ "app/supabase/migrations/1.sql": "create table notes (id int);\n" });
+    const out = await run(["scan", "app"], root);
+    expect(out.code).toBe(EXIT_FINDINGS);
+    expect(out.stdout).toContain("scanning ./app");
+  });
+
+  it("--ignore skips rules, case-insensitively", async () => {
+    const out = await run(["--ignore", "vg005,VG011"], riskyProject());
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("No issues found");
+  });
+});
+
+describe("usage errors exit 2", () => {
+  it.each([
+    [["--format", "xml"], "Unknown format"],
+    [["--fail-on", "severe"], "Unknown --fail-on"],
+    [["--ignore", "VG999"], 'Unknown rule id "VG999"'],
+    [["--nope"], "Unknown option"],
+    [["does-not-exist"], "Can't find"],
+    [["a", "b"], "Expected one path"],
+    [["explain"], "Which rule?"],
+    [["explain", "VG404"], 'Unknown rule id "VG404"'],
+  ])("%j", async (args, message) => {
+    const out = await run(args as string[], cleanProject());
+    expect(out.code).toBe(EXIT_ERROR);
+    expect(out.stderr).toContain(message);
+    expect(out.stdout).toBe("");
+  });
+
+  it("refuses to scan a single file", async () => {
+    const root = cleanProject();
+    const out = await run(["index.js"], root);
+    expect(out.code).toBe(EXIT_ERROR);
+    expect(out.stderr).toContain("is a file");
+  });
+});
+
+describe("formats and output", () => {
+  it("prints JSON", async () => {
+    const out = await run(["--format", "json"], riskyProject());
+    const json = JSON.parse(out.stdout);
+    expect(json.summary.high).toBe(1);
+    expect(json.findings[0].ruleId).toBe("VG005");
+  });
+
+  it("prints SARIF and Markdown", async () => {
+    const root = riskyProject();
+    expect(JSON.parse((await run(["-f", "sarif"], root)).stdout).version).toBe("2.1.0");
+    expect((await run(["-f", "markdown"], root)).stdout).toContain("## vibeguard report");
+  });
+
+  it("-o writes the report to a file and keeps stdout empty", async () => {
+    const root = riskyProject();
+    const out = await run(["-f", "sarif", "-o", "reports/vibeguard.sarif"], root);
+    expect(out.code).toBe(EXIT_FINDINGS);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("wrote sarif report to reports/vibeguard.sarif");
+    const sarif = JSON.parse(readFileSync(join(root, "reports/vibeguard.sarif"), "utf8"));
+    expect(sarif.runs[0].results.length).toBeGreaterThan(0);
+  });
+
+  it("uses colour only on a terminal without NO_COLOR or --no-color", async () => {
+    const root = riskyProject();
+    expect((await run([], root, { isTTY: true })).stdout).toContain(ESC);
+    expect((await run([], root, { isTTY: true, env: { NO_COLOR: "1" } })).stdout).not.toContain(ESC);
+    expect((await run(["--no-color"], root, { isTTY: true })).stdout).not.toContain(ESC);
+    expect((await run([], root, { isTTY: false })).stdout).not.toContain(ESC);
+  });
+
+  it("-q prints only findings and the summary", async () => {
+    const out = await run(["-q"], riskyProject());
+    expect(out.stdout).not.toContain("scanning");
+    expect(out.stdout).not.toContain("Why");
+    expect(out.stdout).toContain("0 critical · 1 high · 0 medium · 1 low");
+  });
+});
+
+describe("explain and rules", () => {
+  it("explain prints the full walkthrough for a rule", async () => {
+    const out = await run(["explain", "vg005"], cleanProject());
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("Supabase table without Row Level Security");
+    expect(out.stdout).toContain("Why it matters");
+    expect(out.stdout).toContain("alter table public.todos enable row level security;");
+    expect(out.stdout).toContain("https://supabase.com/docs/guides/database/postgres/row-level-security");
+  });
+
+  it("rules lists every rule", async () => {
+    const out = await run(["rules"], cleanProject());
+    expect(out.code).toBe(EXIT_OK);
+    for (const rule of ALL_RULES) expect(out.stdout).toContain(`${rule.id}  `);
+  });
+});
+
+describe("init", () => {
+  it("creates a GitHub Actions workflow and explains the pre-commit hook", async () => {
+    const root = cleanProject();
+    const out = await run(["init"], root);
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("Created .github/workflows/vibeguard.yml");
+    expect(out.stdout).toContain("pre-commit");
+    expect(readFileSync(join(root, ".github/workflows/vibeguard.yml"), "utf8")).toBe(WORKFLOW_YAML);
+  });
+
+  it("never overwrites an existing workflow", async () => {
+    const root = makeProject({ ".github/workflows/vibeguard.yml": "name: mine\n" });
+    const out = await run(["init"], root);
+    expect(out.code).toBe(EXIT_OK);
+    expect(out.stdout).toContain("already exists");
+    expect(readFileSync(join(root, ".github/workflows/vibeguard.yml"), "utf8")).toBe("name: mine\n");
+  });
+});

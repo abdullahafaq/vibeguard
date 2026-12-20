@@ -1,0 +1,170 @@
+# Running vibeguard in CI and git hooks
+
+Running vibeguard by hand is good. Running it on every push is better, because you'll forget, and the AI writing half your code won't remember either.
+
+- [GitHub Action](#github-action)
+- [SARIF and GitHub code scanning](#sarif-and-github-code-scanning)
+- [A job summary in Markdown](#a-job-summary-in-markdown)
+- [Pre-commit hook](#pre-commit-hook)
+- [Other CI systems](#other-ci-systems)
+- [Exit codes](#exit-codes)
+
+## The quickest way: `vibeguard init`
+
+From the root of your project:
+
+```bash
+npx vibeguard init
+```
+
+This adds a workflow at `.github/workflows/vibeguard.yml` and prints how to add a pre-commit hook. It never overwrites a file that already exists, so it's safe to run twice. Commit the new file and you're done.
+
+If you'd rather write the workflow yourself, read on.
+
+## GitHub Action
+
+Add this to `.github/workflows/vibeguard.yml`:
+
+```yaml
+name: vibeguard
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write # lets the action upload results to code scanning
+  actions: read          # needed by the SARIF upload on private repos
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: abdullahafaq/vibeguard@v0
+```
+
+That's it. On every push and pull request it will:
+
+1. scan the repo and write `vibeguard.sarif`,
+2. upload it to GitHub code scanning, so findings show up in the **Security** tab and inline on pull requests,
+3. print the normal readable report in the job log, and fail the job if anything is **high** or worse.
+
+### Inputs
+
+| Input | Default | What it does |
+|---|---|---|
+| `path` | `.` | Folder to scan, relative to the repo root. |
+| `fail-on` | `high` | Fail the job if there's a finding at or above this severity. One of `critical`, `high`, `medium`, `low`, `none`. |
+| `sarif` | `true` | Write `vibeguard.sarif` and upload it to GitHub code scanning. Set to `false` to skip. |
+
+Example with every input set:
+
+```yaml
+      - uses: abdullahafaq/vibeguard@v0
+        with:
+          path: apps/web
+          fail-on: critical
+          sarif: false
+```
+
+### Things worth knowing
+
+- The action runs `npx --yes vibeguard@latest`, so you always get the newest rules without bumping anything. If you need a fixed version, see [Other CI systems](#other-ci-systems) and pin it yourself.
+- It needs Node 20 or newer on the runner. GitHub-hosted runners already have it. On a self-hosted runner, add `actions/setup-node` before it.
+- `@v0` follows the latest `0.x` release of the action. To lock it completely, use a full commit SHA instead of `@v0`.
+
+## SARIF and GitHub code scanning
+
+SARIF is a standard JSON format for static analysis results. GitHub reads it and turns each finding into a code scanning alert with the file, line and rule explanation.
+
+A few rules from GitHub's side:
+
+- **Public repos:** works out of the box.
+- **Private repos:** code scanning needs GitHub Code Security (part of GitHub Advanced Security) to be enabled. Without it the upload step can't do anything. The action lets that step fail without failing the job, so you still get the readable report and the pass/fail check. Set `sarif: false` to skip the upload and the warning.
+- **Pull requests from forks** get a read-only token, so the upload can't write alerts. Same as above: the job carries on, and you can set `sarif: false` if the warning bothers you.
+
+You can also produce SARIF yourself:
+
+```bash
+npx vibeguard --format sarif --output vibeguard.sarif
+```
+
+## A job summary in Markdown
+
+The `markdown` format is made for pull request comments and job summaries. To add a summary to any GitHub Actions run:
+
+```yaml
+      - name: vibeguard summary
+        run: npx --yes vibeguard . --format markdown --fail-on none >> "$GITHUB_STEP_SUMMARY"
+```
+
+`--fail-on none` means this step only reports. Let a separate step (or the action) decide whether the job fails.
+
+## Pre-commit hook
+
+Catch problems before they ever reach GitHub. The hook scans the whole project, which takes a moment for a typical app.
+
+### Plain git hook
+
+No extra tools needed. From the root of your repo:
+
+```bash
+cat > .git/hooks/pre-commit <<'EOF'
+#!/bin/sh
+npx --yes vibeguard . --fail-on high --quiet
+EOF
+chmod +x .git/hooks/pre-commit
+```
+
+Now `git commit` stops if vibeguard finds anything high or critical. To skip it once (you'd better have a reason), use `git commit --no-verify`.
+
+Files in `.git/hooks` aren't shared when someone clones the repo. If you want the whole team to get the hook, use husky.
+
+### husky
+
+[husky](https://typicode.github.io/husky/) keeps hooks in the repo so everyone gets them.
+
+```bash
+npm install --save-dev husky vibeguard
+npx husky init
+echo "npx vibeguard . --fail-on high --quiet" > .husky/pre-commit
+```
+
+Installing vibeguard as a dev dependency means the hook runs the version in your lockfile and doesn't download anything on each commit.
+
+## Other CI systems
+
+Anything that can run Node 20+ can run vibeguard. The exit code does the work: `0` passes, `1` fails.
+
+**GitLab CI**
+
+```yaml
+vibeguard:
+  image: node:22
+  script:
+    - npx --yes vibeguard@0.1.0 . --fail-on high
+```
+
+**A pinned version in any CI**
+
+```bash
+npx --yes vibeguard@0.1.0 . --fail-on high
+```
+
+**Save a report as a build artefact**
+
+```bash
+npx --yes vibeguard . --format json --output vibeguard.json --fail-on none
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Nothing at or above the `--fail-on` level. |
+| `1` | At least one finding at or above the `--fail-on` level (default `high`). |
+| `2` | Usage or runtime error, like an unknown flag or a path that doesn't exist. |
+
+Use `--fail-on none` when you only want a report and never a failure.

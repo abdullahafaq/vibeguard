@@ -1,0 +1,63 @@
+name: Bug report
+description: vibeguard crashed, printed something wrong or didn't behave as documented.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. If vibeguard flagged something that is actually fine, use the **False positive** form instead.
+
+        **Never paste a real key, token or `.env` file here.** Replace secrets with something like `sk-ant-••••3f2a`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you run, what did you expect, and what did you get?
+      placeholder: I ran `npx vibeguard ./my-app` and it exited with code 2 and this error...
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of files and commands that shows the problem.
+      placeholder: |
+        1. Create `src/index.ts` containing ...
+        2. Run `npx vibeguard`
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the output (with `--no-color`). Check it for secrets first.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: vibeguard version
+      description: Output of `npx vibeguard --version`
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: Output of `node --version`
+      placeholder: v22.11.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - GitHub Actions / other CI
+    validations:
+      required: true

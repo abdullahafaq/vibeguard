@@ -1,0 +1,49 @@
+name: New rule idea
+description: Suggest a mistake vibeguard should catch.
+title: "rule: "
+labels: [new-rule]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        vibeguard aims for a small number of checks that are almost always right. The best ideas are mistakes beginners and AI tools make often, that cost real money or data, and that can be spotted without running the app.
+  - type: textarea
+    id: mistake
+    attributes:
+      label: What mistake should it catch?
+      description: Describe it in plain words, and where you've seen it happen.
+    validations:
+      required: true
+  - type: textarea
+    id: bad
+    attributes:
+      label: Example of the bad code
+      description: Use fake values for anything secret.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: good
+    attributes:
+      label: Example of the fixed code
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What could actually go wrong? A bill, a data leak, an account takeover?
+    validations:
+      required: true
+  - type: textarea
+    id: false-positives
+    attributes:
+      label: What could look similar but be fine?
+      description: Things the rule must not flag. This is the hard part of every rule.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Want to build it?
+      options:
+        - label: I'd like to open a pull request for this rule (see docs/ARCHITECTURE.md)

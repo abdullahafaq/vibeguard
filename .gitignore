@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+*.tgz
+
+# Reports from local runs
+vibeguard.sarif
+vibeguard-report.*
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+
+# Logs and OS clutter
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json

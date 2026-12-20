@@ -1,0 +1,44 @@
+name: False positive
+description: vibeguard flagged something that is actually safe.
+title: "false positive: VG0"
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        False positive reports are really useful. They're how the rules get sharper.
+
+        **Never paste a real key or token.** Replace it with a fake value of the same shape, or describe it.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: The `VG0xx` id from the output.
+      placeholder: VG008
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The code or file that was flagged
+      description: The smallest snippet that triggers it, plus the file path (paths matter for client-side detection).
+      placeholder: |
+        // server/cors.ts
+        app.use(cors({ origin: true }))
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why-safe
+    attributes:
+      label: Why it's safe
+      description: Help us understand why this isn't a real problem in your case.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: vibeguard version
+      placeholder: 0.1.0
+    validations:
+      required: true
