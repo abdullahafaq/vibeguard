@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish. See "Releasing" in CONTRIBUTING.md.
+# Push a tag like v0.2.1 to publish. Publishing uses npm trusted publishing (no token).
+# See "Releasing" in CONTRIBUTING.md.
 on:
   push:
     tags: ["v*"]
@@ -85,10 +86,13 @@ jobs:
             fs.writeFileSync("release-notes.md", notes + "\n");
           '
 
+      # npm trusted publishing: npm checks this workflow's GitHub identity (OIDC), so no token is stored
+      # anywhere. It needs npm 11.5.1 or newer, and provenance is added automatically.
+      - name: Update npm
+        run: npm install -g npm@latest
+
       - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
 
       - name: Create GitHub release
         run: gh release create "$TAG" --title "$TAG" --notes-file release-notes.md --verify-tag

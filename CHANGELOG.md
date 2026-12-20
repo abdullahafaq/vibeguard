@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Changed
+
+- Releases are published with npm trusted publishing: npm verifies the GitHub release workflow directly, so no npm token is stored anywhere. Provenance is still attached to every release.
+- The GitHub Action, the agent skill and the docs pin vibepatrol 0.2.1.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -65,6 +72,7 @@ The first release.
 - A composite GitHub Action (`abdullahafaq/vibepatrol@v0`) with SARIF upload.
 - Docs: rules reference, CI guide, "I leaked a key, what now?", FAQ and architecture guide.
 
-[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/abdullahafaq/vibepatrol/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/abdullahafaq/vibepatrol/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/abdullahafaq/vibepatrol/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 # vibepatrol rules at a glance
 
-Run `npx --yes vibepatrol@0.2.0 explain <RULE_ID>` for the full explanation of any rule. Severities can move up or down depending on what the scan finds (for example a `.env` file that is committed is critical, one that is only missing from `.gitignore` is high).
+Run `npx --yes vibepatrol@0.2.1 explain <RULE_ID>` for the full explanation of any rule. Severities can move up or down depending on what the scan finds (for example a `.env` file that is committed is critical, one that is only missing from `.gitignore` is high).
 
 | ID | Severity | What it catches | Usual fix |
 | --- | --- | --- | --- |
@@ -23,4 +23,4 @@ Run `npx --yes vibepatrol@0.2.0 explain <RULE_ID>` for the full explanation of a
 | VP017 | high | Supabase policy that lets everyone in (`USING (true)`) | Check `auth.uid()` against the row's owner, or make public data read-only |
 | VP018 | medium | Drizzle or Prisma table without a migration that enables RLS | Add a migration with `alter table ... enable row level security` |
 
-Rule ids are stable. They are never renamed or reused. New rules may exist in newer versions: `npx --yes vibepatrol@0.2.0 rules` lists what the pinned version checks.
+Rule ids are stable. They are never renamed or reused. New rules may exist in newer versions: `npx --yes vibepatrol@0.2.1 rules` lists what the pinned version checks.

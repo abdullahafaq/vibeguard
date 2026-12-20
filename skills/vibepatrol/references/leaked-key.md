@@ -9,7 +9,7 @@ Rotate first, clean up later. Deleting the file, force-pushing or making the rep
 3. Redeploy so the app uses the new key.
 4. Ask the user to check usage and billing for the last few days. Look for spikes, regions they do not use or models they never call.
 5. Suggest a spending limit or alert at the provider.
-6. Re-run `npx --yes vibepatrol@0.2.0 .` to confirm the finding is gone.
+6. Re-run `npx --yes vibepatrol@0.2.1 .` to confirm the finding is gone.
 
 Do not print the old or new key at any point. Refer to it by provider and file.
 

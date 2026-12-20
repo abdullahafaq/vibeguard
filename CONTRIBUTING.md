@@ -106,7 +106,7 @@ Only maintainers do this. Releases are tagged `vX.Y.Z` and published by `.github
 2. Update the pinned version in `action.yml` (every `vibepatrol@X.Y.Z`) to the same number. The Action runs that exact npm release instead of `latest`, so users get the code the tag describes. CI fails if `action.yml` and `package.json` disagree.
 3. Move the `Unreleased` notes in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading. These become the GitHub release notes.
 4. Merge to `main`, then push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-5. The workflow runs lint, typecheck, tests and build, checks that the tag, `package.json` and `action.yml` agree, runs `npm publish --provenance --access public` using the `NPM_TOKEN` repository secret, and creates the GitHub release.
+5. The workflow runs lint, typecheck, tests and build, checks that the tag, `package.json` and `action.yml` agree, publishes to npm with trusted publishing (npm checks the workflow itself, so no token is stored; provenance is attached automatically), and creates the GitHub release.
 6. Move the floating `v0` tag the Action is used by (`abdullahafaq/vibepatrol@v0`) to the new release.
 
 The published npm package contains only `dist/`, `README.md` and `LICENSE`. Other folders (such as `skills/`) are not published.

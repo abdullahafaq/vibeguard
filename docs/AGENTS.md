@@ -6,7 +6,7 @@ vibepatrol ships an [Agent Skill](https://agentskills.io): a folder with a `SKIL
 
 The skill is `skills/vibepatrol/SKILL.md`. When it is active, the agent:
 
-1. runs `npx --yes vibepatrol@0.2.0 .` (a pinned version) before you ship, before a pull request, and after it adds a key, an env variable, a database query, a server route or Supabase or Firebase code,
+1. runs `npx --yes vibepatrol@0.2.1 .` (a pinned version) before you ship, before a pull request, and after it adds a key, an env variable, a database query, a server route or Supabase or Firebase code,
 2. reads the findings and the list of skipped files,
 3. fixes the critical findings, then the high ones, one at a time, with the smallest change that removes each problem,
 4. re-runs the scan until no critical or high findings remain, or until a finding needs a decision from you,
@@ -118,7 +118,7 @@ Use `~/.agents/skills/` instead to make it available in every project. If your a
 Any agent that can run shell commands can use vibepatrol directly. Point it at the JSON output, which is designed to be read by a program:
 
 ```bash
-npx --yes vibepatrol@0.2.0 . --format json --fail-on none
+npx --yes vibepatrol@0.2.1 . --format json --fail-on none
 ```
 
 Each finding has `ruleId`, `severity`, `file`, `line`, a masked `snippet`, `why`, `fix`, `docs` and a stable `fingerprint`. The report also has `complete` and a `skipped` list. The exit code is `0` when nothing is at or above `--fail-on`, `1` when something is, and `2` on a usage or runtime error. Add `--fail-on-skipped` if a partial scan should fail.
@@ -126,7 +126,7 @@ Each finding has `ruleId`, `severity`, `file`, `line`, a masked `snippet`, `why`
 You can also put these rules in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
-Before opening a pull request, run `npx --yes vibepatrol@0.2.0 .`. Fix critical and high findings one at a time
+Before opening a pull request, run `npx --yes vibepatrol@0.2.1 .`. Fix critical and high findings one at a time
 with the smallest change. Never print or commit a secret. If a key leaked, tell me to rotate it first.
 ```
 

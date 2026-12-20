@@ -130,7 +130,7 @@ They work well together: vibepatrol for everyday checks while you build, gitleak
 Yes. Run `npx vibepatrol init` to add a GitHub Actions workflow, or use the action directly:
 
 ```yaml
-- uses: abdullahafaq/vibepatrol@v0.2.0
+- uses: abdullahafaq/vibepatrol@v0.2.1
 ```
 
 [docs/CI.md](CI.md) covers the action's inputs, SARIF upload to GitHub code scanning, pre-commit hooks and other CI systems.
