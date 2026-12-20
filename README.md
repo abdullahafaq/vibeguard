@@ -28,6 +28,9 @@
 
 ---
 
+> [!TIP]
+> New to building with AI? vibepatrol is one step of **[howtovibe](https://abdullahafaq.github.io/howtovibe/)**, a free course on vibe coding the proper way: plan, structure, prompt, secure and ship like an engineer.
+
 You asked Cursor, Claude Code, Lovable, Bolt or v0 for an app, and now you have one. It works. But does it have your OpenAI key sitting in the browser bundle? Is your Supabase table readable by anyone with the URL? Did `.env` just go to GitHub?
 
 vibepatrol answers those questions in one command. It runs on your machine, needs no account and sends nothing anywhere.
